@@ -2,6 +2,10 @@
 
 This page is an honest list of what deceptionfield 2.0 does not yet do, what has not been verified, and what the project's documents call deferred. Read it before you rely on the product.
 
+## Known failure
+
+- **Open detection on Windows.** Detecting that a process opened a decoy file on Windows (through the Security log) fails its test on a hosted Windows runner. Treat it as not working until this is fixed. Changes and deletions of decoy files are detected, and open detection on Linux passes its tests. See the `agent (windows-latest)` job in the repository's CI.
+
 ## Status
 
 deceptionfield 2.0 is a **pre-release**.
