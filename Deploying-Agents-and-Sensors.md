@@ -1,0 +1,195 @@
+# Deploying Agents and Sensors
+
+This page covers how decoys get onto a client's network and endpoints: the Go agent and the Docker sensor, enrolment tokens, installing per operating system, deploying through an RMM, decoy files on endpoints, and revoking and retiring.
+
+## Agent or Docker sensor
+
+| | Agent (`deceptionfield-agent`) | Docker sensor |
+|---|---|---|
+| What it is | One static Go binary for Windows, Linux and macOS | The Python sensor, run as a container |
+| Network decoys | HTTP documents and TCP banners | HTTP, HTTPS and TCP, plus SSH relayed to the optional Cowrie decoy |
+| Decoy files on the host | Yes (endpoint mode) | No |
+| How it joins | An enrolment token, redeemed once per machine | A deployment kit with `sensor.toml` and `sensor.key` |
+| Where it is listed | The client page's Agents table, with version, OS, mode and capabilities | The client page's Sensors list |
+
+The agent is the recommended choice in the onboarding wizard. The Docker sensor is the only way to serve SSH decoys. An enrolled agent counts as a live sensor.
+
+If the manager has no agent binaries, the Agent choice says so and the Docker sensor stays available. The binaries and their `SHA256SUMS` are in the agent directory of the image, which the Docker build produces.
+
+## Enrolment tokens
+
+An agent joins with an enrolment token. The token starts with `dfe_`; the manager stores only its SHA-256 digest, and it is shown once.
+
+| Kind | Uses | Lifetime | States |
+|---|---|---|---|
+| `single` | 1 | 1 day | `unused`, then `used` or `revoked` |
+| `fleet` | 1 to 1000 (default 100) | 1 to 30 days (default 7) | `unused`, then `active`, then `exhausted`; `revoked` at any time before that |
+
+`expired` is worked out when tokens are listed, for an unused or active token past its expiry.
+
+- Each enrolment takes one use under a row lock, so two machines racing for the last use cannot both enrol.
+- The client page's token table shows each token's kind, uses (`3 / 100`) and state, never the token.
+- Revoke an unused or active token there when a rollout is done, or as soon as a script may have leaked. Machines already enrolled keep their own credentials; revoking only stops new enrolments.
+- Issue and redemption are audited as `enrollment.issue` and `enrollment.redeem`, with the token's id and use count, never the token.
+
+Client admins and organization administrators issue tokens: in the onboarding wizard's Kit step, or with `POST /api/v1/clients/{slug}/enrollment-tokens`.
+
+## Install one machine from the console
+
+In the Kit step choose **Agent**, then **Generate install command**. The console issues a single token and shows one command per OS in tabs.
+
+| OS | Command | Supervisor | Run as |
+|---|---|---|---|
+| Linux | A `bash` command that reads its script from a quoted heredoc | systemd | root |
+| macOS | The same form | launchd | root |
+| Windows | A readable PowerShell script for an elevated PowerShell, and a one-line `powershell -EncodedCommand ...` alternative | The `DeceptionfieldAgent` Windows service | Administrator |
+
+What every command does:
+
+1. Checks the state directory first. An already enrolled host prints `already enrolled` and exits 1 without downloading anything.
+2. Downloads the binary for the host (amd64 or arm64) from the manager at `/agent/download/<name>`.
+3. Checks it against a pinned SHA-256.
+4. Enrols, and only then installs the binary and registers the supervisor. A rejected token leaves an existing install untouched.
+
+Notes:
+
+- On Linux and macOS the token is never in a process command line.
+- On Windows prefer the script: the one-liner is visible to process auditing. If long URLs would push the one-liner past cmd.exe's 8191-character line limit, the Windows tab shows the script alone and says why.
+- Going Back and then forward in the wizard issues a new token; the earlier one stays unused until it expires or is revoked.
+- The agent enrols against `public_url` from the manager configuration, or the address of the request. Use an `https://` manager URL: over plain `http://` the enrolment token and the sensor credential cross the network in clear text.
+- Windows Defender Firewall blocks inbound connections to a new listener by default. Allow inbound TCP on the decoy ports (18721 for the default plan) for `deceptionfield-agent.exe`, or the decoys are never reached.
+
+Enrolment creates a sensor named after the host (lowercased, non-alphanumerics become `-`, at most 50 characters, a numeric suffix on collision) and applies the client's saved plan, which includes an HTTP listener on port 18721.
+
+### Enrol by hand
+
+```sh
+DF_ENROLL_TOKEN=dfe_... deceptionfield-agent enroll --manager https://df.example.com [--dir DIR] [--bind ADDR] [--force]
+deceptionfield-agent run [--dir DIR]
+deceptionfield-agent version
+```
+
+Prefer the environment variable `DF_ENROLL_TOKEN` to `--token`: a command-line argument is visible in process lists, shell history and RMM job logs. `enroll` refuses a directory that is already enrolled unless you pass `--force`; with `--force` the old spool is set aside and the old sensor stays active on the manager until you retire it or revoke its credential.
+
+### The Windows service
+
+| Command | Effect |
+|---|---|
+| `deceptionfield-agent service install [--dir DIR]` | Registers the service, or updates an existing one in place. Needs an elevated prompt |
+| `deceptionfield-agent service start` | Starts it and waits up to 30 seconds |
+| `deceptionfield-agent service stop` | Stops it and waits up to 30 seconds |
+| `deceptionfield-agent service uninstall` | Stops and removes it; an absent service is not an error |
+
+The service runs as LocalSystem with delayed automatic start and recovery actions (restart after 1 minute, three times, then every 5 minutes). Its log lines go to `agent.log` in the state directory, rotated to `agent.log.1` before 10 MiB.
+
+A Windows host enrolled by an earlier agent build that ran from the scheduled task `Deceptionfield Agent` is moved to the service by the current install command or RMM script, without enrolling again: no token use, and the sensor stays the same.
+
+### Where the agent keeps its state
+
+| OS | Directory |
+|---|---|
+| Linux | `/etc/deceptionfield-agent` |
+| macOS | `/Library/Application Support/Deceptionfield/agent` |
+| Windows | `%ProgramData%\Deceptionfield\Agent` |
+
+It holds `agent.json`, `credential`, `desired.json` (the cached plan), `spool/` and, for the Windows service, `agent.log`. On Linux and macOS the directory is mode 0700 and the files 0600. On Windows it has a protected ACL granting `SYSTEM` and `BUILTIN\Administrators` only. The agent never logs the token, the credential or request bytes.
+
+## Deploy with an RMM
+
+In the Kit step choose **Deploy with your RMM**, then the site, the RMM, the OS, the number of uses and the expiry, and **Generate script**. The console shows the script (copy or download), the token in its own box for RMMs that read it from a variable, and the steps for that RMM. The script embeds the token, so treat the file as a secret.
+
+| RMM | Windows | macOS | Linux | Token from |
+|---|---|---|---|---|
+| NinjaOne | yes | yes | yes | script variable `dfEnrollToken`, or embedded |
+| Datto RMM | yes | yes | yes | site variable `DF_ENROLL_TOKEN`, or embedded |
+| Kaseya VSA | yes | yes | yes | managed variable passed as `DF_ENROLL_TOKEN`, or embedded |
+| ConnectWise Automate | yes | | | embedded only |
+| N-able N-central | yes | | | custom property passed as `DF_ENROLL_TOKEN`, or embedded |
+| Microsoft Intune | yes | yes | | embedded only |
+
+The file is named `deceptionfield-<rmm>-<os>.ps1` (Windows) or `.sh` (macOS, Linux).
+
+How the script behaves:
+
+- An already enrolled host prints `already enrolled in <dir>` and exits 0 without downloading anything, because RMMs re-run scripts. On Windows an enrolled host whose service is stopped has it started instead.
+- Otherwise it downloads the binary, checks its pinned SHA-256, enrols from a staged copy, then installs the binary and its supervisor.
+- A blank or unset RMM variable falls back to the embedded token. The script never prints the token and never puts it on a command line.
+- If the RMM starts the 32-bit PowerShell on 64-bit Windows, the script runs itself again in the 64-bit PowerShell from its file.
+- Exit 0 means installed or already enrolled. Anything else failed; the last output line starts `deceptionfield-agent install: ` with the reason.
+
+Run it as SYSTEM (Windows) or root (macOS, Linux). Each machine becomes its own sensor, named after the host.
+
+**Not tested against the RMM products.** The scripts are generated, linted and run end to end on Windows and Linux by the test suite, but none of the six RMM products was available. The per-RMM steps were written from the products' documentation. Try the script on one machine first and read its output in the RMM's job log.
+
+## Deploy a Docker sensor
+
+In the Kit step choose **Docker sensor**. The console generates a deployment kit: `sensor.toml`, `sensor.key` and the command to run on the sensor host.
+
+1. Save both files in a directory named `sensor` and run the command from its parent on the sensor host.
+2. Request the try path on port 18721.
+
+- The kit creates the site `<client>-<site>` if the client does not have it, and enrols the sensor `<client>-<site>-net` with one HTTP listener on port 18721.
+- The key is returned only once. Generating another kit (`replace`) issues a new key; the old key stops working at once.
+- The sensor connects to `public_url`, or else to the address the request was made on. A remote sensor must be able to reach it. On a default (loopback) install the kit's command runs the sensor with `--network host`, which works only on Linux and only on the manager host.
+
+## Endpoint mode and decoy files
+
+Besides network listeners, the agent places decoy files on the host and reports when one is opened, changed, renamed or deleted.
+
+A decoy file is a plan item with a file name, a location and text. Add one in the Plan step with **Add decoy file**. A plan holds at most 20 items.
+
+| Location | Linux | macOS | Windows |
+|---|---|---|---|
+| `documents` (Public Documents) | `/srv/share` | `/Users/Shared` | `C:\Users\Public\Documents` |
+| `shared` (the shared folder) | `shared_dir` from `agent.json` | `shared_dir` | `shared_dir` |
+
+- `shared_dir` is a key in `agent.json`; there is no enrolment flag for it. While it is unset, `shared` files go to the `documents` folder.
+- The `documents` folder is not created. While it does not exist its items fail with the reason `location folder missing`. Most Linux hosts have no `/srv/share`, so set `shared_dir` there.
+- The agent never overwrites a file it did not place. An existing file with the same name makes the item fail with `name in use`.
+- File placements go to an agent on its next sync after enrolment, once per sensor. A plan edited afterwards is not pushed to agents that already have placements.
+
+What it detects:
+
+| Event | Rule | How |
+|---|---|---|
+| A decoy placed for a restricted audience was opened | `restricted-file-opened` | A watcher reports the open with the actor (user, process, pid). The first open is reported; further opens within a minute are summarised |
+| A decoy was modified, renamed or deleted | `decoy-drift` | Every 30 seconds the agent compares each decoy with what it placed, and restores it |
+
+| Capability | Linux | Windows | macOS |
+|---|---|---|---|
+| `file-decoy` (place, drift check, restore) | yes | yes | yes |
+| `file-read-linux` (open detection with fanotify) | needs root | n/a | n/a |
+| `file-read-windows` (open detection from the Security log) | n/a | needs SYSTEM or Administrator | n/a |
+
+On macOS there is drift detection only. Without the needed privilege the agent still places decoys and detects drift, and reports the open watcher as unavailable with a reason such as `fanotify not permitted (needs root)` or `audit policy disabled`.
+
+**On Windows the agent changes the audit setup.** It adds an audit entry to each decoy file for successful reads, and enables the File System audit subcategory (success) if it is off, re-enabling it if Group Policy turns it off. It leaves the subcategory enabled when uninstalled; turn it off yourself with `auditpol /set /subcategory:"File System" /success:disable` if you do not want it. The agent's own drift check adds about 2,880 Security-log events per decoy per day, so size the Security log accordingly.
+
+## How an agent behaves
+
+- Every 5 seconds it syncs with the manager, reconciles its listeners to the plan, caches the plan and ships up to 100 events.
+- The cached plan is served at start and through manager outages.
+- The spool holds 20000 events. Beyond that, new events are dropped and reported as loss.
+- A 403 on sync (the credential was revoked) makes it stop all listeners, delete the cached plan and retry every 60 seconds.
+
+## Revoking and retiring
+
+| Action | Where | Effect |
+|---|---|---|
+| Revoke an enrolment token | Client page, token table | Stops new enrolments. Enrolled machines are unaffected |
+| Revoke an agent | Client page, Agents table (asks for confirmation) | Replaces its credential so its next sync is refused with 403, and retires the sensor, so it leaves the live Agents table |
+| Revoke a sensor over the API | `POST /api/v1/sensors/{name}/revoke` | The same: new credential and retired, in one transaction |
+| Retire a sensor on the host | `deceptionfield retire NAME` | The manager sends a null manifest, which stops serving |
+| Rotate or revoke a sensor key on the host | `deceptionfield rotate NAME --out FILE`, `deceptionfield revoke NAME` | Credential only; the sensor is not retired |
+
+A retired sensor shows as Retired on the monitoring page and has no decoys.
+
+To upgrade an agent: stop it, replace the binary, start it. State in the directory is kept. There is no auto-update.
+
+## See also
+
+- [Decoys and Canary Tokens](Decoys-and-Canary-Tokens)
+- [Monitoring and Client Portal](Monitoring-and-Client-Portal)
+- [Troubleshooting](Troubleshooting)
+- [Known Limits](Known-Limits)
+- Repository docs: [agent.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/agent.md), [rmm.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/rmm.md)

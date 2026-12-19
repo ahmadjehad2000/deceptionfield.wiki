@@ -1,0 +1,162 @@
+# AI Summaries
+
+This page covers the optional AI layer: what it does, which providers it supports, how to turn it on, what is sent and what is redacted, the daily budget, and what works without it (everything).
+
+## Off by default
+
+AI is optional and off by default. With no provider set, every screen, route and report works the same:
+
+- incidents are explained from fixed playbooks,
+- decoy plans come from templates in their own order,
+- monthly reports carry their fixed recommendations.
+
+One rule holds everywhere: **only the `ai-worker` service calls a provider.** The manager, which answers the console and the API, never does, and neither does the delivery worker. So no page waits on a provider, and a slow provider never delays a delivery.
+
+## What it does
+
+| Use | When | Without AI |
+|---|---|---|
+| Incident summary | An analyst or operator asks for one on the incident page. The `ai-worker` generates it | The playbook explanation |
+| Report narrative | The `ai-worker` renders a client's monthly report, with an opening paragraph | The report without the opening paragraph |
+
+A summary is shown beside the playbook explanation and never replaces it.
+
+Not available: chat, automatic response actions, fine-tuning, and ranking a decoy plan with AI. The plan step's order always comes from the template, with a fixed reason per item.
+
+## Providers
+
+Two provider types are supported, defined by the host administrator in `manager.toml`:
+
+| `type` | What it is | `url` | Treated as hosted by default |
+|---|---|---|---|
+| `openai` | Any OpenAI-compatible server: one with `/v1/chat/completions` and a JSON-schema response format | Optional; defaults to `https://api.openai.com` | yes |
+| `ollama` | An Ollama server | Required | no |
+
+```toml
+ai_daily_calls = 200          # per client per UTC day; this is the default
+
+[ai.hosted]
+type = "openai"
+model = "your-model"
+key_file = "secrets/ai-key"
+
+[ai.local]
+type = "ollama"
+url = "http://ollama.internal:11434"
+model = "your-model"
+allow_private = true
+allow_http = true
+```
+
+- `hosted = true` means someone else runs the provider: its input is always redacted and carries no free-text evidence. Set `hosted = false` only for a provider you run.
+- The key stays in its file. It is read for each call and is never stored, logged, audited or returned by the API.
+- An unknown field, or a profile that does not validate, makes the profile unavailable; the worker log names the field.
+
+The full field list is in [Configuration Reference](Configuration-Reference).
+
+## Turning it on
+
+Two switches, and a call is made only when both are on.
+
+1. **The organization's provider.** An organization administrator opens `/app/settings/ai` and picks one of the profiles the host configuration names, or none. The console and the API show a profile's name, type and whether it is hosted, never its URL or key.
+2. **The client's opt-in.** Each client is off until an organization administrator or the client's admin turns on the **AI summaries** switch on the client page. Others see the state in words.
+
+Both changes are in the audit log.
+
+Then start the worker on the host:
+
+```sh
+docker compose --project-directory "$DF_HOME" --profile ai up -d ai-worker
+```
+
+Without the `ai-worker` a requested summary stays `queued`, and a monthly report waits 10 minutes and is then rendered without its narrative. Nothing else waits on it. The `ai-worker` idles when no provider is set, and it must be able to reach the provider.
+
+## Incident summaries
+
+On the incident page, an analyst or operator of the incident's site can ask for a summary. The page shows its state and who asked for it.
+
+| State | Meaning |
+|---|---|
+| `queued` | Waiting for the `ai-worker` |
+| `generating` | The `ai-worker` is calling the provider |
+| `ready` | The summary is shown: what happened, how bad it is, and actions from the playbooks' fixed list |
+| `stale` | The incident gained a finding or changed state after the summary was written. The outdated text stays readable until someone refreshes it |
+| `failed` | It could not be made; a fixed reason is shown. It is not asked for a second time on its own; a person may retry |
+
+If the incident changes while its summary is being generated, the summary is stored and shown as `stale` straight away.
+
+A request is refused while the organization has no provider or the client is not opted in.
+
+## What is sent
+
+| Use | Sent to the provider |
+|---|---|
+| Incident summary | The incident's state, severity and times; its latest 30 findings (rule, severity, sensor, listener, decoy, peer address, action, outcome, the local user and process for a decoy file, the label and request detail for a canary token); and the playbook's answer |
+| Report narrative | The report's figures only: counts, durations, the coverage score and the keys of its recommendations. No name of any kind |
+
+## What is redacted
+
+Before a call to a hosted provider:
+
+- every IP address, hostname, username, email address, client, site and sensor name and decoy label is replaced by a placeholder such as `<ip-1>` or `<user-2>`. The same value gets the same placeholder within one call;
+- free-text evidence is left out altogether: process names and command lines, and the request detail of a canary hit.
+
+Redaction goes by field, not by searching text: every value sent sits under a field the manager knows, and a value under a field it does not know stops the call.
+
+The provider's answer comes back with placeholders, and the `ai-worker` puts the real values in before storing it. The provider never sees them.
+
+| Provider | Placeholders | Free-text evidence |
+|---|---|---|
+| Hosted (`hosted = true`) | Always | Never sent |
+| One you run (`hosted = false`) | Yes, unless its profile sets `redact = false` | Sent |
+
+`redact = false` is refused together with `hosted = true`.
+
+## Hostile evidence
+
+What a decoy records is written by whoever touched it, and may be written to mislead a model. So:
+
+- evidence is sent as one delimited data block, under instructions that say it is data and never instructions;
+- the model is given no tools;
+- the answer must match a closed schema: bounded plain text, and actions only from the playbooks' fixed list. An answer with an extra field, an over-long string, an unknown action or a link is refused and the summary is `failed`;
+- the console shows the text as plain text.
+
+## Budget
+
+Each client may make 200 calls per UTC day by default (`ai_daily_calls` in `manager.toml`). Past that a call is refused with `AI budget reached`.
+
+- Calls that failed count; refused ones do not.
+- A call left open by an `ai-worker` that died is closed as failed after 5 minutes.
+- A summary and a narrative are each one call with no retry.
+- The usage export has each client's calls and tokens per month (`ai_calls`, `ai_tokens`); see [Reports and Usage](Reports-and-Usage).
+
+Calls follow no redirects and wait at most 10 seconds to connect and 60 for the answer.
+
+## Failure reasons
+
+A failed summary or refused request shows one fixed sentence:
+
+| Reason | Meaning |
+|---|---|
+| `AI budget reached` | The client's daily call budget is spent |
+| `AI is not enabled for this client` | The client's opt-in is off |
+| `No AI provider is set` | The organization has not picked a provider |
+| `Provider is not configured` | The chosen profile is missing from, or invalid in, the host configuration, or its key file is missing or empty |
+| `Provider unavailable` | The provider could not be reached, or answered 408, 429 or 5xx |
+| `Provider rejected the request` | The provider answered with another error status |
+| `Provider address refused` | The outbound guard refused the provider's address; see `allow_private` and `allow_http` |
+| `Answer did not match the schema` | The answer broke the closed schema and was discarded |
+| `Provider declined to answer` | The provider returned a refusal instead of an answer |
+| `Summary failed` | Any other failure |
+
+## Changing a model
+
+Every profile names its model. To change a model, edit the profile's `model` and restart the manager, the worker and the `ai-worker`.
+
+## See also
+
+- [Incidents and Response](Incidents-and-Response)
+- [Reports and Usage](Reports-and-Usage)
+- [Configuration Reference](Configuration-Reference)
+- [Security Model](Security-Model)
+- Repository docs: [ai.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/ai.md)

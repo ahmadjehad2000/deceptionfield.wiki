@@ -1,0 +1,159 @@
+# Command-Line Reference
+
+This page lists every `deceptionfield` command defined in `deceptionfield/cli.py`, with a one-line purpose and an example. It also lists the agent's own commands.
+
+## How to run a command
+
+On a Compose install the command runs inside a one-off `manager` container, as the install document shows for `setup-code`:
+
+```sh
+docker compose --project-directory "$HOME/deceptionfield" -f "$HOME/deceptionfield/compose.yaml" \
+  run --rm manager --config /config/manager.toml setup-code
+```
+
+To keep the examples short, this page uses a shell function for that prefix:
+
+```sh
+dfctl() {
+  docker compose --project-directory "$HOME/deceptionfield" -f "$HOME/deceptionfield/compose.yaml" \
+    run --rm manager --config /config/manager.toml "$@"
+}
+```
+
+So `dfctl setup-code` is the command above.
+
+Things to know:
+
+- `--config` is required for every command except `init` and `mcp-stdio`.
+- Commands that change tenancy or access act as a system actor (`cli:<user>`) and are written to the audit log.
+- The `manager` container mounts `manager/` read-only at `/config` and runs as uid 10001. A command that writes a file (`--out`) needs a writable directory mounted into the container. The installer does this for the sensor key with `-v "$DF_HOME/sensor:/sensor"`. The examples below that mount `out/` follow the same pattern; the project's documents show these commands only in their bare form (`deceptionfield --config manager.toml ...`), so treat the mounted form as a pattern to adapt, not a documented procedure.
+- Commands that print to standard output can be redirected on the host. Add `-T` to `run` when you redirect, as the installer does.
+- The `rusefield` command still works as an alias of `deceptionfield`.
+
+## First run and setup
+
+| Command | Purpose | Example |
+|---|---|---|
+| `init BASE [--host HOST]... [--first-run]` | Create the directory layout, configuration and secrets under `BASE`. `--first-run` creates no `operator.pass`: the first administrator is made with a setup code. Needs no `--config` | Run by the installer: `docker run --rm -v "$DF_HOME:/data" IMAGE init /data --first-run` |
+| `migrate` | Apply database migrations | `dfctl migrate` |
+| `setup [--sample FILE] [--sensor-key-out FILE] [--first-run]` | Migrate and seed a first site and sensor from a sample workspace. `--first-run` creates no `operator` user. For new installs only: do not run it on an upgraded 1.x database | Run by the installer |
+| `setup-code` | Print a one-time code for creating the first administrator. Valid 24 hours, replaces any earlier code, refused once an organization administrator exists or setup is complete | `dfctl setup-code` |
+| `check` | Run the framework's system checks against the configuration | `dfctl check` |
+
+## Clients, sites and access
+
+| Command | Purpose | Example |
+|---|---|---|
+| `org mode single\|mssp` | Switch the organization's mode | `dfctl org mode mssp` |
+| `client create SLUG --name NAME` | Create a client | `dfctl client create acme --name "Acme Ltd"` |
+| `client list [--json]` | List clients: slug, name, archived or active, site count | `dfctl client list` |
+| `client archive SLUG` | Archive a client: its sites grant nothing and its sensors are refused | `dfctl client archive acme` |
+| `client unarchive SLUG` | Restore an archived client | `dfctl client unarchive acme` |
+| `client quota SLUG N` | Set a client's retained-observation quota, all its sites together (N is 0 or more) | `dfctl client quota acme 2000000` |
+| `site create CLIENT SITE` | Create a site under a client | `dfctl site create acme acme-hq` |
+| `grant USER --org-role R` | Grant an organization role: `mssp_admin` or `mssp_analyst` | `dfctl grant alice --org-role mssp_admin` |
+| `grant USER --client C --client-role R` | Grant a client role: `client_admin` or `client_viewer` | `dfctl grant bob --client acme --client-role client_admin` |
+| `grant USER --site S --site-role R` | Grant a site role: `viewer`, `analyst`, `engineer` or `operator` | `dfctl grant carol --site acme-hq --site-role analyst` |
+| `revoke-access USER (--org \| --client C \| --site S)` | Remove a tenancy grant. At least one `mssp_admin` must always remain | `dfctl revoke-access bob --client acme` |
+| `user USERNAME SITE ROLE` | Create a user with a site role (`viewer`, `analyst`, `engineer`, `operator`). The password comes from `RF_NEW_PASSWORD` or a prompt | `dfctl user dave acme-hq viewer` (interactive prompt), or pass `-e RF_NEW_PASSWORD` to `run` |
+| `quota SITE MAX_OBSERVATIONS` | Set a site's observation ceiling (a positive number) | `dfctl quota acme-hq 500000` |
+| `retention SITE DAYS [--execute]` | Preview retention for a site; with `--execute`, run it | `dfctl retention acme-hq 90` |
+
+`revoke-access` removes a tenancy grant. The plain `revoke NAME` below is unrelated: it acts on a sensor's credential.
+
+In MSSP mode, create each site under its client before you enrol into it. `enroll` and `user` create a missing site under client `default` only in single mode; otherwise they stop with "Unknown site; run `site create CLIENT SITE` first".
+
+## Sensors and placements
+
+| Command | Purpose | Example |
+|---|---|---|
+| `enroll NAME SITE [--group GROUP] --out FILE` | Enrol a sensor and write its key to a new file | `docker compose ... run --rm -v "$DF_HOME/out:/out" manager --config /config/manager.toml enroll acme-hq-web1 acme-hq --out /out/acme-hq-web1.key` |
+| `rotate NAME --out FILE` | Replace a sensor's key and write the new one to a new file | As `enroll`, with `rotate acme-hq-web1 --out /out/acme-hq-web1.key` |
+| `revoke NAME` | Replace a sensor's credential with one nobody holds, so its next request is refused. It does not retire the sensor | `dfctl revoke acme-hq-web1` |
+| `retire NAME` | Retire a sensor: the manager sends it a null manifest and it stops serving | `dfctl retire acme-hq-web1` |
+| `reset NAME` | Request a reset of a sensor (raises its generation) | `dfctl reset acme-hq-web1` |
+| `rollback NAME REVISION` | Point a sensor back at an earlier placement revision | `dfctl rollback acme-hq-web1 12` |
+| `status NAME` | Print a sensor's desired revision, retired flag, generation, last report time and last report as JSON | `dfctl status acme-hq-web1` |
+| `validate FILE` | Check a workspace (manifest) file | See the note below |
+| `plan FILE` | Show what applying the file would change, or "No changes" | See the note below |
+| `apply FILE` | Apply the file to its sensor as a new revision | See the note below |
+| `stage GROUP FILE` | Apply a manifest to every active sensor of a group in the manifest's site | See the note below |
+| `compare-scenarios FILE SCENARIOS [--json]` | Preview a manifest against scenarios without applying it | See the note below |
+| `test-exceptions FILE [--cases FILE] [--json]` | Preview how a manifest's exceptions behave without applying it | See the note below |
+
+The commands that read a file need that file inside the container. Mount its directory read-only, for example:
+
+```sh
+docker compose --project-directory "$HOME/deceptionfield" -f "$HOME/deceptionfield/compose.yaml" \
+  run --rm -v "$PWD:/work:ro" manager --config /config/manager.toml validate /work/workspace.yaml
+```
+
+The container runs as uid 10001, so the file must be readable by that user.
+
+## Services
+
+These are the commands the Compose services run. You do not normally run them by hand.
+
+| Command | Purpose | Compose service |
+|---|---|---|
+| `manager [--bind ADDR] [--port PORT]` | Serve the manager. Defaults: `127.0.0.1`, port 18720 | `manager` (runs with `--bind 0.0.0.0`) |
+| `sensor` | Serve the sensor. `--config` names `sensor.toml` | `sensor` |
+| `worker [--once]` | Deliver records and notices, render scheduled reports, measure usage. `--once` runs one pass and exits, and does none of the per-minute work (scheduled reports, metering) | `worker` |
+| `intel-worker [--once]` | Build and send STIX bundles over TAXII | `intel-worker` (profile `intelligence`) |
+| `ai-worker [--once]` | Generate incident summaries and render reports with a narrative | `ai-worker` (profile `ai`) |
+| `cloud-worker [--once]` | Poll the `[cloud.*]` connectors for uses of honey credentials | `cloud-worker` (profile `cloud`) |
+| `canary-dns [--bind HOST:PORT]` | Answer DNS canary tokens for `DF_CANARY_DNS_ZONE` over UDP. Default bind: `DF_CANARY_DNS_BIND`, else `0.0.0.0:53` | `canary-dns` (profile `dns`, runs with `--bind 0.0.0.0:5353`) |
+
+## Reports, usage and export checks
+
+| Command | Purpose | Example |
+|---|---|---|
+| `report --client SLUG --month YYYY-MM [--out FILE]` | Render one client's report for a finished month now, as a PDF, without an AI narrative. Stores nothing. Default file: `<client>-<YYYY-MM>.pdf` in the current directory | `docker compose ... run --rm -v "$DF_HOME/out:/out" manager --config /config/manager.toml report --client acme --month 2026-11 --out /out/acme-2026-11.pdf` |
+| `usage export --from YYYY-MM --to YYYY-MM [--client SLUG] [--out FILE]` | Each client's usage per month as CSV, archived clients included. Writes to standard output without `--out` | `dfctl usage export --from 2026-11 --to 2026-12 > usage.csv` (add `-T` to `run`) |
+| `verify DESTINATION SENSOR EVENT_UUID` | Check that an event arrived at an Elasticsearch destination. Prints "Found at destination", or "Search did not find this event" and exits 2 | `dfctl verify siem acme-hq-web1 EVENT_UUID` |
+
+## MCP bridge
+
+| Command | Purpose | Example |
+|---|---|---|
+| `mcp-stdio --url URL --token-file FILE` | Bridge MCP over stdio to a manager's `/mcp` endpoint. A client of the manager: it needs no `--config` and runs on the machine of the AI client | `deceptionfield mcp-stdio --url https://df.example.com --token-file ~/.config/deceptionfield/token` |
+
+See [API and MCP](API-and-MCP).
+
+## Legacy and maintenance
+
+| Command | Purpose |
+|---|---|
+| `legacy-import COPY SITE SOURCE_ID` | Import the documented event subset from an offline SQLite copy of an older product's database into a site, under a retired `legacy-` sensor. Prints a JSON result |
+| `issue-token --out FILE` | Write a new random token to a new file and print its SHA-256 digest as `token_digest:` |
+
+## Release verification
+
+A separate command, installed with the package:
+
+```sh
+deceptionfield-verify-update DIR --trusted-key keys/release.pub --version X
+```
+
+`DIR` holds the downloaded release files and `X` is the package version. It checks the Ed25519 signature over `SHA256SUMS`, then every file against it, without installing anything. This applies once a release is published. See [Security Model](Security-Model).
+
+## The agent's commands
+
+The agent is its own binary, `deceptionfield-agent`, on each endpoint.
+
+| Command | Purpose |
+|---|---|
+| `deceptionfield-agent enroll --manager URL --token TOKEN [--dir DIR] [--bind ADDR] [--force]` | Enrol with the manager. Prefer `DF_ENROLL_TOKEN` in the environment to `--token` |
+| `deceptionfield-agent run [--dir DIR]` | Run the agent |
+| `deceptionfield-agent version` | Print the version |
+| `deceptionfield-agent service install [--dir DIR]` | Windows: register or update the `DeceptionfieldAgent` service |
+| `deceptionfield-agent service start` / `stop` / `uninstall` | Windows: start, stop or remove the service |
+
+See [Deploying Agents and Sensors](Deploying-Agents-and-Sensors).
+
+## See also
+
+- [Operations Runbook](Operations-Runbook)
+- [Configuration Reference](Configuration-Reference)
+- [Organization, Clients and Sites](Organization-Clients-and-Sites)
+- Repository docs: [configuration.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/configuration.md), [architecture.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/architecture.md), [install.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/install.md)
