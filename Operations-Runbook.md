@@ -8,7 +8,7 @@ The examples assume:
 
 ```sh
 DF_HOME=$HOME/deceptionfield
-IMAGE=deceptionfield:dev          # $DF_IMAGE:$DF_VERSION from $DF_HOME/.env
+IMAGE=$(. "$DF_HOME/.env" && echo "$DF_IMAGE:$DF_VERSION")   # the image this install runs
 ```
 
 Compose commands either run from inside `$DF_HOME` or name it with `--project-directory "$DF_HOME"`. Compose reads `$DF_HOME/.env` either way.

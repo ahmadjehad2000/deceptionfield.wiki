@@ -152,17 +152,22 @@ What it detects:
 
 | Event | Rule | How |
 |---|---|---|
-| A decoy placed for a restricted audience was opened (Linux) | `restricted-file-opened` | A watcher reports the open with the actor (user, process, pid). The first open is reported; further opens within a minute are summarised |
+| A decoy placed for a restricted audience was opened (Linux and Windows) | `restricted-file-opened` | A watcher reports the open with the actor (user, process, pid). The first open is reported; further opens within a minute are summarised |
 | A decoy was modified, renamed or deleted | `decoy-drift` | Every 30 seconds the agent compares each decoy with what it placed, and restores it |
 
 | Capability | Linux | Windows | macOS |
 |---|---|---|---|
 | `file-decoy` (place, drift check, restore) | yes | yes | yes |
 | `file-read-linux` (open detection with fanotify) | needs root | n/a | n/a |
+| `file-read-windows` (open detection from the Security log, event 4663) | n/a | needs SYSTEM or Administrator | n/a |
 
-Open detection runs on Linux. Windows and macOS hosts place decoys, detect drift and restore the file; Windows file-open auditing is on the [Roadmap](Roadmap). A Linux agent running without root still places decoys and detects drift, and reports the open watcher as unavailable with the reason `fanotify not permitted (needs root)`.
+Open detection runs on Linux and, from agent 0.2.2, on Windows. macOS hosts place decoys, detect drift and restore the file; macOS open detection is on the [Roadmap](Roadmap). Without the privilege, or when the host cannot be watched, the agent still places decoys and detects drift, and reports the open watcher as unavailable with a reason, such as `fanotify not permitted (needs root)` on Linux or `audit policy disabled` on Windows. The capability is advertised only while open detection works.
 
-**On Windows the agent prepares file auditing.** It adds an audit entry to each decoy file for successful reads, and enables the File System audit subcategory (success) if it is off, re-enabling it if Group Policy turns it off. It leaves the subcategory enabled when uninstalled; turn it off yourself with `auditpol /set /subcategory:"File System" /success:disable` if you do not want it. The agent's own drift check adds about 2,880 Security-log events per decoy per day, so size the Security log accordingly.
+A Windows agent older than 0.2.2 reports no opens: replace its binary with the current one (stop the service, replace `deceptionfield-agent.exe`, start it; the state is kept).
+
+**Scanners on Windows.** Defender and the search indexer read new files in shared folders. Their reads are dropped only when the process is one of the exact Microsoft paths (`SearchIndexer.exe`, `SearchProtocolHost.exe`, `SearchFilterHost.exe` under `%SystemRoot%`; `MsMpEng.exe`, `NisSrv.exe`, `MpDefenderCoreService.exe` under the Windows Defender folders). The same names anywhere else are reported.
+
+**On Windows the agent prepares file auditing.** It adds an audit entry to each decoy file for successful reads (never an inheritable entry on the folder), and enables the File System audit subcategory (success) if it is off, re-enabling it if Group Policy turns it off. It needs `SeSecurityPrivilege` (SYSTEM or an elevated administrator) and uses it only for these calls. It leaves the subcategory enabled when uninstalled; turn it off yourself with `auditpol /set /subcategory:"File System" /success:disable` if you do not want it. The agent's own drift check adds about 2,880 Security-log events per decoy per day, so size the Security log accordingly.
 
 ## How an agent behaves
 

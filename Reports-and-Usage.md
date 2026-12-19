@@ -109,7 +109,6 @@ This renders a finished month at once and writes the PDF, without an AI narrativ
 - **Coverage and fleet** describe the moment of rendering. A regenerated report shows today's.
 - **Delivery.** The PDF is downloaded from the console.
 - **Scope.** One report per client per month.
-- **Incidents migrated from 1.x** all count in the month of the upgrade.
 
 ## Usage metering
 

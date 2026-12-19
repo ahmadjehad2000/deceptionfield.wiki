@@ -14,8 +14,11 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `curl is required to check the manager and download files.` | `curl` is missing | Install curl |
 | `Port 19720 is already in use: free it or set DF_MANAGER_PORT to another port.` (or `DF_SENSOR_PORT`) | Something else listens on the port | Free it, or set the variable before running the installer |
 | `Could not check $DF_HOME (docker exited N, for example the image ... could not be pulled)` | On a resumed install, the probe container failed to start, for example because the image named by `DF_IMAGE` and `DF_VERSION` is not available. Nothing was changed | Fix Docker or the image, then run the installer again with the same variables |
-| Docker reports that it cannot find or pull the image | The installer's default image name was used instead of the image you built | Build it (`docker build -t deceptionfield:dev .`) and pass `DF_IMAGE=deceptionfield DF_VERSION=dev` |
-| `Could not download .../compose.yaml` | The installer was started outside a checkout, so it looked for the Compose files elsewhere | Run `./install.sh` from the repository checkout |
+| `Could not pull ghcr.io/...: check the version and your network; nothing was changed.` | The host cannot reach `ghcr.io`, or `DF_VERSION` names a release that does not exist | Check the network and the version on the [releases page](https://github.com/ahmadjehad2000/deceptionfield/releases). With an image you built, pass `DF_IMAGE=deceptionfield DF_VERSION=dev` |
+| `NOT VERIFIED: cosign is not installed, so the signature of ... was not checked.` | cosign is not on the path. The install goes on | Install cosign and run the installer again, or verify by hand as in the repository's `docs/install.md` |
+| `DF_VERIFY=1 but cosign is not installed: ...` | You asked for a verified install and cosign is missing | Install cosign |
+| `The signature of ... did NOT verify: ...` | The image pulled was not signed by the release workflow of `ahmadjehad2000/deceptionfield`. Nothing was installed | Do not install it. Check where `DF_IMAGE` points and report it if it is the published image |
+| `Could not download .../compose.yaml` | The host cannot reach GitHub, or `DF_REF` names a ref that does not exist | Check the network, set `DF_DEPLOY_URL` to a mirror of `deploy/`, or run `./install.sh` from a checkout |
 | `The manager did not answer at http://127.0.0.1:19720/login/ within 120 s.` | The manager did not start | `docker compose --project-directory "$DF_HOME" logs manager postgres`, fix the cause, run the installer again |
 | `deceptionfield: install did not finish. ...` | A step failed | Look at the logs it names, then run the installer again: it resumes and does not redo finished steps |
 | `deceptionfield is already installed in ...` | A finished install exists there. The installer never changes it | Nothing to do. To start over, remove the install; see [Operations Runbook](Operations-Runbook) |
@@ -41,11 +44,12 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| The Agent choice in the Kit step offers no command | The manager has no agent binaries, or their `SHA256SUMS` is incomplete | Build the image with the Docker build so the agent directory is complete, or use the Docker sensor |
+| The Agent choice in the Kit step offers no command | The manager has no agent binaries, or their `SHA256SUMS` is incomplete | Use the published image, which carries them, or build the image with the repository's Dockerfile so the agent directory is complete; or use the Docker sensor |
 | `already enrolled` (exit 1 from the install command) | The host has an enrolled state directory | Nothing to do. To enrol afresh, stop the agent and use `enroll --force` |
 | `Enrolment token rejected` (403) | The token is unknown, used, exhausted, revoked or expired, or the client is archived. The answer is the same for all | Issue a new token |
 | `Enrolment outside contract` (422) | A malformed request, or a plan the manager cannot build for an agent. The token is left unused | Check the client's plan; retry |
 | `deceptionfield-agent install: Enrolment failed (exit 1).` or `... enrolment failed; the existing install, if any, is unchanged` | An RMM script's token was exhausted, expired or revoked. The agent's own reason is on an earlier line | Generate a new script or token |
+| The RMM job is marked failed with `Disable-ScheduledTask : The system cannot find the file specified` (and `Stop-ScheduledTask`) on stderr, although the agent installed | The script came from a manager older than 0.2.3. On a host with no scheduled task from an earlier agent, its `*-ScheduledTask` calls wrote errors that most RMMs treat as failure | Upgrade the manager to 0.2.3 and generate the script again. Hosts already done are fine: `Get-Service DeceptionfieldAgent` shows the service |
 | The RMM script prints one line and exits 1 under 32-bit PowerShell | The script was piped to PowerShell, so it has no file to run again in 64-bit PowerShell | Run it from a file |
 | The agent is enrolled but the decoys are never reached on Windows | Windows Defender Firewall blocks inbound connections to the new listener | Allow inbound TCP on the decoy ports (18721 for the default plan) for `deceptionfield-agent.exe` |
 | The agent stops serving and retries every 60 seconds | The manager answered 403: the credential was revoked, or the client is archived | Intended after a revoke. Otherwise enrol again |
@@ -64,7 +68,8 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `name in use` | A file with the decoy's name exists and the agent did not place it. The agent never overwrites it | Rename or remove that file |
 | Open watcher unavailable: `fanotify not permitted (needs root)` | The Linux agent runs without root | Run it as root. Drift detection works either way |
 | Open watcher unavailable: `audit policy disabled` | On Windows the File System audit subcategory, which the agent enables for file auditing, is off and cannot be re-enabled (Group Policy) | Allow the subcategory in policy. Change, rename and deletion detection continue either way |
-| No open events from a Windows or macOS host | Open detection runs on Linux. Every platform detects changes, renames and deletions | See [Roadmap](Roadmap) |
+| No open events from a macOS host | macOS has no open detection yet. Every platform detects changes, renames and deletions | See [Roadmap](Roadmap) |
+| No open events from a Windows host | The agent is older than 0.2.2, runs without SYSTEM or administrator rights, or the audit policy is off (see the row above). The opener may also be an allowlisted Microsoft scanner | Replace the agent with the current binary and run it as the service; check that the decoy's open watcher reports `watching` |
 | Decoy `unknown` | Its sensor is not `healthy`, so the last report is not trusted | Fix the sensor |
 | Decoy `drifted`, `absent`, `restoring` | The file was changed or removed on the host. This also raises a `decoy-drift` finding | Treat the incident; the agent restores the file |
 | Decoy `failed` | A listener gave a reason, or a file could not be placed. The reason is shown | Act on the reason |

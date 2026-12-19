@@ -35,7 +35,7 @@ Things to know:
 |---|---|---|
 | `init BASE [--host HOST]... [--first-run]` | Create the directory layout, configuration and secrets under `BASE`. `--first-run` creates no `operator.pass`: the first administrator is made with a setup code. Needs no `--config` | Run by the installer: `docker run --rm -v "$DF_HOME:/data" IMAGE init /data --first-run` |
 | `migrate` | Apply database migrations | `dfctl migrate` |
-| `setup [--sample FILE] [--sensor-key-out FILE] [--first-run]` | Migrate and seed a first site and sensor from a sample workspace. `--first-run` creates no `operator` user. For new installs only: never run it on an upgraded 1.x database | Run by the installer |
+| `setup [--sample FILE] [--sensor-key-out FILE] [--first-run]` | Migrate and seed a first site and sensor from a sample workspace. `--first-run` creates no `operator` user. For new installs only: never run it on a production database | Run by the installer |
 | `setup-code` | Print a one-time code for creating the first administrator. Valid 24 hours, replaces any earlier code, refused once an organization administrator exists or setup is complete | `dfctl setup-code` |
 | `check` | Run the framework's system checks against the configuration | `dfctl check` |
 

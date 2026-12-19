@@ -21,8 +21,8 @@ When you run the manager outside Compose, set `DECEPTIONFIELD_CONFIG` to the fil
 | Variable | Default | Meaning |
 |---|---|---|
 | `DF_HOME` | `$HOME/deceptionfield` | The install directory. Required by the Compose file |
-| `DF_IMAGE` | `ghcr.io/deceptionfield/deceptionfield` | Image repository. An install from a checkout sets `deceptionfield` |
-| `DF_VERSION` | `0.2.1` | Image tag. An install from a checkout sets `dev` |
+| `DF_IMAGE` | `ghcr.io/ahmadjehad2000/deceptionfield` | Image repository. An install from a checkout sets `deceptionfield` |
+| `DF_VERSION` | the installed release, for example `0.2.3` | Image tag. An install from a checkout sets `dev`. Change it to upgrade; see [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#update-an-install) |
 | `DF_MANAGER_PORT` | `19720` | Host port for the manager, published on `127.0.0.1` |
 | `DF_SENSOR_PORT` | `19721` | Host port for the sensor, published on `127.0.0.1` |
 | `COMPOSE_PROJECT_NAME` | `deceptionfield` | Compose project name, used for the containers and the database volume |

@@ -7,12 +7,24 @@ This page takes you from an empty Linux host to a first detection: install, crea
 You need:
 
 - Linux with Docker Engine and the Docker Compose v2 plugin.
-- git and curl, and permission to use the Docker daemon.
+- curl, and permission to use the Docker daemon.
 - Free local ports 19720 (manager) and 19721 (sensor), or others you choose.
 
-Deceptionfield installs from a source checkout: you build the image on your own host and run the installer against it, so everything you run is code you can inspect.
+## 1. Install
 
-## 1. Install from a checkout
+```sh
+curl -fsSL https://raw.githubusercontent.com/ahmadjehad2000/deceptionfield/v0.2.3/install.sh | sh
+```
+
+The URL names the release tag, so the script, the Compose files it downloads and the image it pulls (`ghcr.io/ahmadjehad2000/deceptionfield:0.2.3`, linux/amd64 and linux/arm64) are all the same version. Nothing is built on your host. The image carries the agent for Windows, Linux and macOS, so the manager hands out agents by itself. The [releases page](https://github.com/ahmadjehad2000/deceptionfield/releases) names the latest release.
+
+**The signature check.** The image is signed by the repository's release workflow. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the installer checks the signature of the exact digest it pulled and installs nothing if the check fails. Without cosign it goes on and prints a line starting `NOT VERIFIED`. To refuse an unverified install, pipe to `DF_VERIFY=1 sh` instead of `sh`.
+
+To read the installer before running it, download it first: `curl -fsSL -o install.sh <the URL above>`, read it, then `sh install.sh`.
+
+### Or build from a checkout
+
+To run exactly the source you have read, or a change of your own:
 
 ```sh
 git clone https://github.com/ahmadjehad2000/deceptionfield.git
@@ -21,11 +33,11 @@ docker build -t deceptionfield:dev .
 DF_IMAGE=deceptionfield DF_VERSION=dev ./install.sh
 ```
 
-Run from a checkout, the installer copies the Compose files from `deploy/` and downloads nothing.
+Run from a checkout, the installer copies the Compose files from `deploy/` and downloads nothing. An image you built has no signature, so none is checked.
 
 What the installer does:
 
-1. Checks Docker, Compose v2, the Docker daemon and curl, and that the two ports are free.
+1. Checks Docker, Compose v2, the Docker daemon and curl, and that the two ports are free. Outside a checkout it downloads the Compose files for the release, pulls the image and checks its signature.
 2. Creates `$DF_HOME` (default `~/deceptionfield`) with `.env`, `compose.yaml`, `manager/` (configuration and secrets), `sensor/` and `out/`.
 3. Runs `init --first-run`, then `setup --first-run`, which migrates the database and creates a first site and a sensor from a sample workspace. It creates no user and no password file.
 4. Starts PostgreSQL, the manager, the worker, the sensor and an nginx ingress, bound to `127.0.0.1` only.
@@ -37,8 +49,11 @@ Options are environment variables set before you run it:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DF_VERSION` | the installer's own version | Image tag. Use `dev` with the image you built |
-| `DF_IMAGE` | `ghcr.io/deceptionfield/deceptionfield` | Image repository. Use `deceptionfield` with the image you built |
+| `DF_VERSION` | the installer's own release | Image tag and release to install. Use `dev` with the image you built |
+| `DF_IMAGE` | `ghcr.io/ahmadjehad2000/deceptionfield` | Image repository. Use `deceptionfield` with the image you built |
+| `DF_VERIFY` | `auto` | Signature check of the published image: `auto` checks when cosign is installed, `1` refuses to install without the check, `0` never checks |
+| `DF_REF` | `v$DF_VERSION` | Git ref the Compose files are downloaded from |
+| `DF_DEPLOY_URL` | the repository at `DF_REF` | Where the Compose files are downloaded from; set it to a mirror of `deploy/` on a network that cannot reach GitHub |
 | `DF_HOME` | `$HOME/deceptionfield` | Install directory |
 | `DF_MANAGER_PORT` | `19720` | Host port for the manager |
 | `DF_SENSOR_PORT` | `19721` | Host port for the sensor |

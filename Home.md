@@ -44,7 +44,7 @@ For the person who runs the host.
 | [Configuration Reference](Configuration-Reference) | `manager.toml`, `sensor.toml` and `.env`, setting by setting |
 | [Command-Line Reference](Command-Line-Reference) | Every `deceptionfield` command |
 | [Operations Runbook](Operations-Runbook) | Start and stop, optional services, logs, setup codes, secrets, health checks |
-| [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades) | The database dump, the state directories, upgrading from 1.x |
+| [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades) | The database dump, the state directories, updating to a new release and the notes for each upgrade |
 | [Security Model](Security-Model) | Tenant isolation, secrets, the outbound guard, network isolation, reporting a vulnerability |
 | [Troubleshooting](Troubleshooting) | Symptom, cause and fix |
 | [Roadmap](Roadmap) | What is next |
@@ -53,3 +53,5 @@ For the person who runs the host.
 
 - The repository: <https://github.com/ahmadjehad2000/deceptionfield>
 - The README: <https://github.com/ahmadjehad2000/deceptionfield/blob/main/README.md>
+- Releases and what each one changes: <https://github.com/ahmadjehad2000/deceptionfield/releases>, [CHANGELOG.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md)
+- How each integration was verified: [verification.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/verification.md)

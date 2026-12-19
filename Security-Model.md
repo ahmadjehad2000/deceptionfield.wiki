@@ -138,8 +138,10 @@ Include the version, what you found, steps to reproduce, and the impact you see.
 
 | Version | Supported |
 |---|---|
-| 0.2.x | Yes |
-| 1.x | No |
+| Latest 0.2.x release | Yes |
+| Earlier releases | No. Upgrade to the latest 0.2.x release; see [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades) |
+
+Releases are signed with keyless cosign by the repository's release workflow: the image, the checksum lists and the installer. The installer checks the image when cosign is installed.
 
 ## See also
 
