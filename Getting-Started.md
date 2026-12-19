@@ -1,6 +1,6 @@
 # Getting Started
 
-This page takes you from an empty Linux host to a first detection: install from a checkout, create the first administrator with the setup code, run the setup wizard, onboard a first client and trip a decoy.
+This page takes you from an empty Linux host to a first detection: install, create the first administrator with the setup code, run the setup wizard, onboard a first client and trip a decoy.
 
 ## Before you start
 
@@ -10,7 +10,7 @@ You need:
 - git and curl, and permission to use the Docker daemon.
 - Free local ports 19720 (manager) and 19721 (sensor), or others you choose.
 
-No 2.0 release or container image has been published yet, so the image is built from the source. The one-line installer described in the repository's install document applies only once a release is published.
+Deceptionfield installs from a source checkout: you build the image on your own host and run the installer against it, so everything you run is code you can inspect.
 
 ## 1. Install from a checkout
 
@@ -38,7 +38,7 @@ Options are environment variables set before you run it:
 | Variable | Default | Meaning |
 |---|---|---|
 | `DF_VERSION` | the installer's own version | Image tag. Use `dev` with the image you built |
-| `DF_IMAGE` | a registry name that holds no published image yet | Image repository. Use `deceptionfield` with the image you built |
+| `DF_IMAGE` | `ghcr.io/deceptionfield/deceptionfield` | Image repository. Use `deceptionfield` with the image you built |
 | `DF_HOME` | `$HOME/deceptionfield` | Install directory |
 | `DF_MANAGER_PORT` | `19720` | Host port for the manager |
 | `DF_SENSOR_PORT` | `19721` | Host port for the sensor |
@@ -74,7 +74,7 @@ Open `/app/setup`. The wizard is shown once and has five steps.
 | **Administrator** | The setup code, a username and a password of 12 to 128 characters. This creates the first organization administrator and signs you in |
 | **Mode** | Single organization, or MSSP (several clients). Single mode changes the wording, for example Set up protection instead of Add client. Single sign-on is shown as configured or not; it is set in `manager.toml` |
 | **Brand** | A display name, primary and accent colours as `#rrggbb`, and an optional PNG logo |
-| **Alerts** | Email, Slack, Teams or webhook with a target, or none. This choice is only stored; it sends nothing. Notices are sent by destinations, see [Notifications and Integrations](Notifications-and-Integrations) |
+| **Alerts** | Email, Slack, Teams or webhook with a target, or none. This records your preferred channel. Notices are sent by destinations, see [Notifications and Integrations](Notifications-and-Integrations) |
 | **Finish** | Completes setup, then goes to the first client wizard or to the dashboard |
 
 If an administrator already exists but setup is unfinished, the wizard asks you to sign in and continues from the first step the server has not stored yet.

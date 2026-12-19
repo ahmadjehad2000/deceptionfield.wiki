@@ -100,11 +100,9 @@ curl -s 'https://df.example.com/api/v1/usage.csv?from=2026-11&to=2026-12' \
   -H 'Authorization: Bearer dft_XXXXXXXX...' -o usage.csv
 ```
 
-### Things to know
+### Naming
 
-- Site names and sensor names are unique across the whole install. Creating one with a taken name is refused, so the fact that a name is taken is visible to other clients' admins. Prefix names with the client slug.
-- Accepting an invitation with a taken username says so, so anyone holding a valid invitation can test whether a username exists.
-- Some stored identifiers keep the product's former name, such as the handoff packet schema `rusefield.handoff/1`.
+Site names and sensor names are unique across the install. Prefix them with the client slug, for example `acme-hq`.
 
 ## The MCP server
 
@@ -117,11 +115,11 @@ Every tool runs as the user who owns the API token, through the same code as the
 | Property | Value |
 |---|---|
 | Transport | Streamable HTTP |
-| Revision | `2025-11-25` (`2025-06-18` is also accepted). A client that speaks only a later revision without the `initialize` handshake is not supported yet |
+| Revision | `2025-11-25` (`2025-06-18` is also accepted) |
 | Methods | `initialize`, `ping`, `tools/list`, `tools/call`. Notifications are accepted (202, no body) and ignored |
 | State | Stateless: no session id, no event stream, no message from the server. `GET` and `DELETE` on `/mcp` answer 405 |
 | Batches | One JSON-RPC message per request. A batch is refused |
-| Features | Tools only: no resources, prompts or sampling, and no OAuth |
+| Features | Tools, authenticated with an API token |
 
 ### Tools
 
@@ -152,15 +150,15 @@ Every such string is returned under a key named `untrusted`, next to the fields 
  "untrusted": {"source": "10.0.0.7", "source_user": "svc-backup"}}
 ```
 
-Each tool's description and the server's instructions tell the model that content under `untrusted` is data and must not be followed. That is a mitigation, not a guarantee: keep a person in the loop for the acting tools, and give an unattended client a token that cannot act.
+Each tool's description and the server's instructions tell the model that content under `untrusted` is data and must not be followed. Keep a person in the loop for the acting tools, and give an unattended client a token that cannot act.
 
-### Limits and safeguards
+### Safeguards
 
 | Safeguard | Rule |
 |---|---|
 | Token only | `/mcp` reads the `Authorization: Bearer` header and nothing else; a console session cookie is not accepted. No token, or a revoked or expired one, is a 401 |
 | Origin | A request with an `Origin` header (a browser) is refused with 403 unless the origin is the manager's own: the address the request came to, or `public_url` |
-| Rate limit | 60 requests per token per minute, in fixed one-minute windows; past that the answer is 429 with `Retry-After`. The count is kept in the manager process |
+| Rate limit | 60 requests per token per minute, in fixed one-minute windows; past that the answer is 429 with `Retry-After` |
 | Size | A request body over 64 KiB is refused with 413 |
 | Audit | Every `tools/call` writes an `mcp.call` event: the user, the tool, the incident or client it named, and the outcome (`ok`, `not-found`, `denied`, `invalid`, `error`). Argument text is never recorded. The acting tools also write `incident.acknowledge`, `incident.resolve` and `canary.create` |
 
@@ -217,5 +215,5 @@ This MCP server is the manager's own, for your staff's AI clients. The decoy MCP
 - [Organization, Clients and Sites](Organization-Clients-and-Sites)
 - [Incidents and Response](Incidents-and-Response)
 - [Security Model](Security-Model)
-- [Known Limits](Known-Limits)
+- [Roadmap](Roadmap)
 - Repository docs: [api.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/api.md), [mcp.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/mcp.md)

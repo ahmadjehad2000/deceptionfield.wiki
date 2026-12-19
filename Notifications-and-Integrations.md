@@ -62,7 +62,7 @@ A destination keeps the profile's values as they were when it was last saved, so
 | `elastic` | Records only, through the bulk API |
 | `ndjson` | Records only, appended to a local file |
 
-Microsoft Sentinel has no channel yet. SMS has none either: point a `webhook` destination at an SMS gateway or an automation that sends the text.
+For SMS, point a `webhook` destination at an SMS gateway or an automation that sends the text. Native SMS and Microsoft Sentinel destinations are on the [Roadmap](Roadmap).
 
 ## Add a destination
 
@@ -116,9 +116,9 @@ An incident has one ticket at each PSA destination (ConnectWise, Autotask or Hal
 - **Marker.** The ticket's summary (ConnectWise, HaloPSA) or title (Autotask) starts with `[DF-INC-<uid>]`, where `<uid>` is the incident's UUID. Do not remove the marker from a ticket. The uid is unique across installs, so two installs sharing a PSA never touch each other's tickets.
 - **What each notice does.** The first notice to arrive creates the ticket, with the notice as its description. After that `raised` and `acknowledged` add a note; `reopened` adds a note and, if the ticket was closed by a resolve, sets `reopen_status`; `resolved` adds a note and sets `close_status` unless `close_on_resolve` is `false`.
 - **One ticket, also after a crash.** The manager records that it is about to create the ticket before it calls the PSA. Until the ticket's id is stored, every attempt first searches the PSA for the marker and adopts the ticket it finds instead of creating another. Two workers never work on one ticket at once: the second is delayed with `Ticket busy`.
-- **A note may repeat.** If the worker stops after a note was added but before the delivery was marked done, the retry adds the note again. Creating, closing and reopening do not repeat.
+- **Notes are delivered at least once.** If the worker stops after a note was added but before the delivery was marked done, the retry adds the note again. Creating, closing and reopening happen once.
 - **Failures.** A 4xx answer to the search or the create rejects the notice and marks the ticket failed; fix the profile or options and replay the delivery.
-- **One way.** Closing or commenting on the ticket in the PSA changes nothing in deceptionfield.
+- **One way.** Closing or commenting on the ticket in the PSA changes nothing in Deceptionfield.
 
 ## SIEM and OCSF
 
@@ -197,10 +197,6 @@ Before every send the worker resolves the destination's host and checks each add
 - `http://` URLs are refused unless the profile sets `allow_http = true`.
 
 A refused send is `rejected` with `Destination address refused`. HTTP requests follow no redirects (a 3xx answer is a rejection) and time out after 10 seconds. See [Security Model](Security-Model).
-
-## Not included yet
-
-Microsoft Sentinel, SMS as its own channel, TAXII for notices, and reading ticket changes back from a PSA.
 
 ## See also
 

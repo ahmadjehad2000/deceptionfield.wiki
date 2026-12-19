@@ -83,7 +83,7 @@ So at most three reports are rendered per minute, and an installation with many 
 
 | Setting | Effect on the report |
 |---|---|
-| Display name | The header text and the PDF's author. Without one, the organization's name is used and the footer names deceptionfield. With one, the product's name does not appear anywhere |
+| Display name | The header text and the PDF's author. Without one, the organization's name is used and the footer names Deceptionfield. With one, the product's name does not appear anywhere |
 | Primary colour | The header band and the section headings. Only `#rrggbb` is used; otherwise a dark grey |
 | Logo | A PNG, drawn left of the name. A logo that cannot be decoded is left out |
 
@@ -103,12 +103,12 @@ deceptionfield report --client acme --month 2026-11 [--out report.pdf]
 
 This renders a finished month at once and writes the PDF, without an AI narrative. It stores nothing: no report appears in the console and no existing report changes. See [Command-Line Reference](Command-Line-Reference).
 
-### Report limits
+### How a report counts
 
-- **Short retention.** A report counts the incidents still stored when it is rendered. If retention is shorter than a month, incidents from the start of the month may already be gone, and the report does not say so.
-- **Coverage and fleet are not historical.** A regenerated report shows today's.
-- **No email delivery.** The PDF is downloaded.
-- **One report per client.** There are no per-site reports and no custom templates.
+- **Incidents.** A report counts the incidents stored when it is rendered. Keep retention at a month or longer so that a monthly report covers the whole month.
+- **Coverage and fleet** describe the moment of rendering. A regenerated report shows today's.
+- **Delivery.** The PDF is downloaded from the console.
+- **Scope.** One report per client per month.
 - **Incidents migrated from 1.x** all count in the month of the upgrade.
 
 ## Usage metering
@@ -157,11 +157,11 @@ Rows are ordered by month, then client. A range covers at most 36 months.
 
 **Who can read it.** An organization administrator or analyst gets every client. A client admin gets their own clients. A client viewer (the portal) gets 403.
 
-**Spreadsheet safety.** In the CSV, a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is prefixed with `'`, so a spreadsheet does not run it as a formula. Strip the prefix if you load the file into another program.
+**Spreadsheet safety.** In the CSV, a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is prefixed with `'`, so a spreadsheet treats it as text, never as a formula. Strip the prefix if you load the file into another program.
 
-### Usage limits
+### How metering counts
 
-- **Nothing from before the upgrade or install.** Metering starts the first minute the worker runs. Earlier days are not rebuilt.
+- **Metering starts the first minute the worker runs.** Usage is counted from then on.
 - **A client's first month stays incomplete**, because the days before the worker first saw it have no row.
 - **Days the worker missed** are created and closed late from what is still stored. At most 62 days are filled back.
 - **`worker --once` does not meter** and does not schedule reports.

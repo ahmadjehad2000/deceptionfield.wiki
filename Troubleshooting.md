@@ -13,9 +13,9 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `Cannot talk to the Docker daemon: ...` | The daemon is stopped, or your user may not use it | Start Docker, or add your user to the `docker` group |
 | `curl is required to check the manager and download files.` | `curl` is missing | Install curl |
 | `Port 19720 is already in use: free it or set DF_MANAGER_PORT to another port.` (or `DF_SENSOR_PORT`) | Something else listens on the port | Free it, or set the variable before running the installer |
-| `Could not check $DF_HOME (docker exited N, for example the image ... could not be pulled)` | On a resumed install, the probe container could not run, for example because the image named by `DF_IMAGE` and `DF_VERSION` is not available. Nothing was changed | Fix Docker or the image, then run the installer again with the same variables |
-| Docker reports that it cannot find or pull the image | No image is published yet, and the installer's default image name was used | Build it (`docker build -t deceptionfield:dev .`) and pass `DF_IMAGE=deceptionfield DF_VERSION=dev` |
-| `Could not download .../compose.yaml` | The installer was not run from a checkout, so it tried to download the Compose files of a release. No release is published yet | Run `./install.sh` from the repository checkout |
+| `Could not check $DF_HOME (docker exited N, for example the image ... could not be pulled)` | On a resumed install, the probe container failed to start, for example because the image named by `DF_IMAGE` and `DF_VERSION` is not available. Nothing was changed | Fix Docker or the image, then run the installer again with the same variables |
+| Docker reports that it cannot find or pull the image | The installer's default image name was used instead of the image you built | Build it (`docker build -t deceptionfield:dev .`) and pass `DF_IMAGE=deceptionfield DF_VERSION=dev` |
+| `Could not download .../compose.yaml` | The installer was started outside a checkout, so it looked for the Compose files elsewhere | Run `./install.sh` from the repository checkout |
 | `The manager did not answer at http://127.0.0.1:19720/login/ within 120 s.` | The manager did not start | `docker compose --project-directory "$DF_HOME" logs manager postgres`, fix the cause, run the installer again |
 | `deceptionfield: install did not finish. ...` | A step failed | Look at the logs it names, then run the installer again: it resumes and does not redo finished steps |
 | `deceptionfield is already installed in ...` | A finished install exists there. The installer never changes it | Nothing to do. To start over, remove the install; see [Operations Runbook](Operations-Runbook) |
@@ -62,9 +62,9 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 |---|---|---|
 | `location folder missing` | The `documents` folder does not exist on the host (most Linux hosts have no `/srv/share`) | Create it, or set `shared_dir` in `agent.json` |
 | `name in use` | A file with the decoy's name exists and the agent did not place it. The agent never overwrites it | Rename or remove that file |
-| Open watcher unavailable: `fanotify not permitted (needs root)` | The Linux agent does not run as root | Run it as root. Drift detection still works without |
-| Open watcher unavailable: `audit policy disabled` | On Windows the File System audit subcategory is off and cannot be re-enabled (Group Policy) | Allow the subcategory in policy |
-| No open detection on macOS | Not built: drift detection only | |
+| Open watcher unavailable: `fanotify not permitted (needs root)` | The Linux agent runs without root | Run it as root. Drift detection works either way |
+| Open watcher unavailable: `audit policy disabled` | On Windows the File System audit subcategory, which the agent enables for file auditing, is off and cannot be re-enabled (Group Policy) | Allow the subcategory in policy. Change, rename and deletion detection continue either way |
+| No open events from a Windows or macOS host | Open detection runs on Linux. Every platform detects changes, renames and deletions | See [Roadmap](Roadmap) |
 | Decoy `unknown` | Its sensor is not `healthy`, so the last report is not trusted | Fix the sensor |
 | Decoy `drifted`, `absent`, `restoring` | The file was changed or removed on the host. This also raises a `decoy-drift` finding | Treat the incident; the agent restores the file |
 | Decoy `failed` | A listener gave a reason, or a file could not be placed. The reason is shown | Act on the reason |
@@ -81,7 +81,7 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | A DNS token never records a hit | The zone is not delegated, UDP port 53 does not reach `canary-dns`, or the responder could not load the token list yet | Check with `dig +trace`; check `DF_CANARY_DNS_PUBLISH` and the firewall; read the `canary-dns` log |
 | A new DNS token misses its first lookups | The token list reloads every 10 seconds | Wait 10 seconds after creating one |
 | A URL token's link points at `127.0.0.1` or an internal name | Neither `DF_CANARY_BASE_URL` nor `public_url` is set, so the address the console was opened on is used | Set one of them |
-| A hit's source is your proxy's address | There is no trusted-proxy setting. `X-Forwarded-For` is kept as evidence only | By design for now |
+| A hit's source is your proxy's address | The source is the address that connected to the manager. `X-Forwarded-For` is kept as evidence | Read the forwarded address in the hit's evidence |
 | Several hits show as one with "+N folded" | Hits within 60 seconds of the first fold into it | By design |
 | A hit says "link preview by <service>" | Someone pasted the link into that chat or mail service | The token was still read or shared |
 | Hits are missing under load | The recorder's queue of 1000 was full, the hit was over the retention quota, or the process was killed with hits waiting | Read the manager log for the warning; raise the quota |
@@ -99,12 +99,12 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `Access refused` | The provider refused the credentials or they lack the permission | Check the reader's policy or permission |
 | `Provider unavailable` | A timeout, a 429 or a 5xx | It is tried again in a minute |
 | `Request rejected` | The provider refused the request itself | Check the block's fields |
-| `Provider answer malformed` | The answer was not what the provider documents, or a fault in the connector itself | Read the cloud worker's log |
+| `Provider answer malformed` | The answer was not in the provider's documented shape | Read the cloud worker's log |
 | `Poll time spent` | The poll ran past its 20 seconds without progress | Reduce the AWS region list |
 | `disabled` | Removed from the configuration, switched off with `enabled = false`, or its client is archived | |
 | A finding is late | CloudTrail delivers events typically 5 to 15 minutes after the call; Entra writes sign-ins a few minutes late | Wait |
 | A GCP use raises nothing | Data Access audit logs are off for that service, so a refused call leaves no entry | Turn them on |
-| An AD honey account raises nothing | The forwarder is not installed on that domain controller, the audit policies are off, or the forwarder's posts are refused (signature, or a clock more than 300 seconds off) | Check the scheduled task `Deceptionfield AD Forwarder`, the audit policy and the clock. The manager cannot see whether a forwarder runs |
+| An AD honey account raises nothing | The forwarder is not installed on that domain controller, the audit policies are off, or the forwarder's posts are refused (signature, or a clock more than 300 seconds off) | Check the scheduled task `Deceptionfield AD Forwarder`, the audit policy and the clock |
 
 ## Deliveries and destinations
 
@@ -118,7 +118,7 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `HTTP 503` and other `HTTP <status>` | The destination's answer. 408, 429 and 5xx are `delayed` and retried; other statuses are `rejected`. A 3xx is a rejection: redirects are not followed | Fix the endpoint or credential in the profile; replay a rejected delivery |
 | `Ticket busy` | Another worker holds that PSA ticket; this delivery is delayed | Wait |
 | A PSA ticket is marked failed | A 4xx answer to the search or the create | Fix the profile or options; replay the delivery |
-| A ticket note appears twice | The worker stopped after adding the note and before marking the delivery done | Expected; creating, closing and reopening do not repeat |
+| A ticket note appears twice | The worker stopped after adding the note and before marking the delivery done | Expected: notes are delivered at least once. Creating, closing and reopening happen once |
 | Email is rejected | The server does not offer STARTTLS, which is required | Use a server with STARTTLS |
 | Chat, email and paging messages have no link | `public_url` is not set | Set it and restart the manager and the worker |
 | Delivery state `failing` | A delivery was rejected in the last 24 hours, or the last test failed | Open the delivery log, fix, replay, send a test |
@@ -137,7 +137,7 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `Render failed` | The render raised an error; the cause is in the worker's log. A `report_font` path that cannot be loaded fails every report | Fix the cause, then Retry |
 | `Month not finished` | The month had not ended | Request a finished month |
 | A request is refused | The month has not ended, or ended before the client was added | |
-| A report stays Queued | The worker is not running. For an opted-in client, no `ai-worker` runs: the worker renders it without the narrative after 10 minutes | Start the worker |
+| A report stays Queued | The worker is stopped. For an opted-in client, no `ai-worker` runs: the worker renders it without the narrative after 10 minutes | Start the worker |
 | Names print as `?` | The built-in font draws Latin-1 only | Set `report_font` to a TrueType file and restart the worker |
 | The usage section reads "No usage was measured" | The month has no usage row: metering had not started | |
 | A month stays Provisional / `complete` is false | Not every day of the month is closed, or it is the client's first month | |
@@ -172,17 +172,16 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `/mcp` answers 403 | The request carries an `Origin` that is not the manager's own | Use a non-browser client, or set `public_url` |
 | `/mcp` answers 429 | Over 60 requests per token per minute | Honour `Retry-After` |
 | `/mcp` answers 413 | The body is over 64 KiB | |
-| An MCP client cannot connect | It speaks only a revision later than `2025-11-25` without the `initialize` handshake | Not supported yet |
+| An MCP client cannot connect | It does not negotiate a protocol revision the server speaks | Use a client that negotiates revision `2025-11-25` or `2025-06-18` through `initialize` |
 | A tool answers `Not allowed` or is missing from `tools/list` | The token's user has no role that may use it | Use an account with the role |
 
 ## Still stuck
 
-Read the service's log (see [Operations Runbook](Operations-Runbook)), and check [Known Limits](Known-Limits): much of the product has been tested against local stand-ins only. To report a bug, open an issue in the repository. For a vulnerability, see [Security Model](Security-Model).
+Read the service's log (see [Operations Runbook](Operations-Runbook)). To report a bug, open an issue in the repository. For a vulnerability, see [Security Model](Security-Model).
 
 ## See also
 
 - [Operations Runbook](Operations-Runbook)
-- [Known Limits](Known-Limits)
 - [Notifications and Integrations](Notifications-and-Integrations)
 - [Cloud and Identity Tripwires](Cloud-and-Identity-Tripwires)
 - Repository docs: [install.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/install.md), [agent.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/agent.md), [notifications.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/notifications.md), [cloud-tripwires.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/cloud-tripwires.md)

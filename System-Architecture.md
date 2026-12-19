@@ -4,7 +4,7 @@ This page covers what runs on the host: every service in `deploy/compose.yaml`, 
 
 ## Overview
 
-deceptionfield has a manager and one or more sensors or agents. They share nothing but an authenticated HTTP API, so sensors and agents can sit on a different network from the manager. All state is in PostgreSQL. Only the worker services send anything outbound.
+Deceptionfield has a manager and one or more sensors or agents. They share nothing but an authenticated HTTP API, so sensors and agents can sit on a different network from the manager. All state is in PostgreSQL. Only the worker services send anything outbound.
 
 ```mermaid
 flowchart LR

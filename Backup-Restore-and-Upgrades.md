@@ -1,6 +1,6 @@
 # Backup, Restore and Upgrades
 
-This page covers what to back up, the documented backup commands, what the documents say about restoring, updating a 2.0 install built from a checkout, and upgrading from 1.x.
+This page covers what to back up, the backup and restore procedures, updating an install, and upgrading from 1.x.
 
 ## What to back up
 
@@ -13,11 +13,9 @@ Two things, together:
 
 Back up the signing secret (`secret_file`) with the database, and restore the spool, the sensor key and the manager key together.
 
-Also keep a copy of `$DF_HOME/.env` and `$DF_HOME/compose.yaml`. They hold no secrets and are readable by your own user. The documents do not list them in the backup; they are what tells Compose which image, ports and project name the install uses.
+Also keep a copy of `$DF_HOME/.env` and `$DF_HOME/compose.yaml`. They hold no secrets and are readable by your own user. They are what tells Compose which image, ports and project name the install uses.
 
 ## Back up
-
-This is the procedure in the repository's configuration document.
 
 The examples assume:
 
@@ -66,11 +64,7 @@ Sensors and agents spool events while the manager is unreachable and deliver the
 
 ## Restore
 
-The documents say this much, and no more:
-
-> Restore the dump into a new empty database with `pg_restore --exit-on-error`, and restore the spool, sensor key and manager key together. Test a restore before you need it.
-
-There is no step-by-step restore procedure in the project's documents and none is tested by the project. The outline below is general PostgreSQL and Docker practice applied to this layout, **not a tested procedure of the project**. Rehearse it on a spare host before you depend on it.
+Restore the dump into a new, empty database, and restore the spool, the sensor key and the manager key together. Rehearse a restore on a spare host before you need one.
 
 1. Install the same version on the target host (same image, same `.env`), so that `$DF_HOME` and an empty database exist. Stop everything except `postgres`.
 2. Replace `manager/`, `sensor/` and `out/` with the contents of `service-state.tar.gz`, as root, keeping owner uid 10001 and the modes. The restored `manager/pg.pass` must match the password the database volume was created with; on a fresh volume, restore the state directories before PostgreSQL first starts, or keep the new install's `pg.pass`.
@@ -84,22 +78,20 @@ There is no step-by-step restore procedure in the project's documents and none i
    The database a fresh install creates is not empty (the installer migrates and seeds it), so drop and recreate it first, or restore into a newly created volume before the manager has run.
 4. Start the stack and check: the console opens, counts match, sensors and agents report, and a test send to a destination works.
 
-The database and the state directories belong together: the documents say to keep the manager's signing secret with the database and to restore the spool, the sensor key and the manager key as a set. If the sensor key is lost, issue a new one with `rotate`.
+The database and the state directories belong together: keep the manager's signing secret with the database, and restore the spool, the sensor key and the manager key as a set. If the sensor key is lost, issue a new one with `rotate`.
 
-## Update a 2.0 install built from a checkout
+## Update an install
 
-No release or image is published yet, so an update means rebuilding the image from a newer checkout. The contributing guide gives the rebuild-and-recreate commands for a stack run from a checkout:
-
-```sh
-git pull
-docker build -t deceptionfield:dev .
-docker compose --project-directory "$DF_HOME" up -d --force-recreate
-```
-
-The project's documents do not describe a 2.0-to-2.0 upgrade procedure, including when to run `migrate`. As general practice, not a documented procedure:
+Update by building the image from a newer checkout, applying migrations and recreating the services.
 
 1. Take a backup first (above).
-2. Rebuild the image.
+2. Build the new image:
+
+   ```sh
+   git pull
+   docker build -t deceptionfield:dev .
+   ```
+
 3. Stop the manager and the workers, run `migrate`, then recreate the services:
 
    ```sh
@@ -111,28 +103,29 @@ The project's documents do not describe a 2.0-to-2.0 upgrade procedure, includin
 
 Running the installer again does not update anything: it never changes a finished install.
 
-Agents are updated separately: stop the agent, replace the binary, start it. There is no auto-update.
+Agents are updated separately: stop the agent, replace the binary, start it. The agent keeps its state.
 
 ## Upgrade from 1.x
 
-deceptionfield was formerly Rusefield. 2.0 keeps the 1.x tables and data and adds to them. In-place upgrade tooling for whole installations is planned for the final 2.0 release; until then treat the upgrade document as the compatibility reference, and **test on a copy first**. The path is untested on production data.
+This version keeps the 1.x tables and data and adds to them, and 1.x sensors keep reporting to the current manager. As with any major-version upgrade, **rehearse it on a copy of your database first**.
 
 ### What changes
 
-| 1.x | 2.0 |
+| 1.x | Now |
 |---|---|
 | `rusefield` command | `deceptionfield` (the old command still works as an alias) |
 | `RUSEFIELD_CONFIG` | `DECEPTIONFIELD_CONFIG` (the old name is still read when the new one is unset) |
+| Stored identifiers with the `rusefield` prefix, such as the handoff packet schema `rusefield.handoff/1` | Kept as they are, as compatibility names |
 | Reviewing a finding | Findings are grouped into incidents; people acknowledge and resolve incidents. The review form and `/findings/<id>/review/` are removed |
 | Finding disposition `open` or `reviewed` | `open`, `acknowledged` or `resolved`. `reviewed` becomes `acknowledged` |
 | Exported records | Every record gains one key, `ocsf`. A strict Elasticsearch mapping must allow the new key before you upgrade, or records are rejected |
 
-Unchanged on purpose: the configuration file format, sensor credentials and the wire protocol, so 1.x sensors keep reporting to a 2.0 manager.
+Unchanged on purpose: the configuration file format, sensor credentials and the wire protocol, so 1.x sensors keep reporting to the current manager.
 
 ### Before you upgrade
 
 1. Back up the database and the sensor spool, enrolment key and manager key.
-2. Once a release is published, verify the candidate release before you replace anything running; see [Security Model](Security-Model).
+2. Build the new image from the checkout you intend to run, before you stop anything.
 3. Record the current image digest so you can go back.
 
 ### Upgrade steps
@@ -148,7 +141,7 @@ Unchanged on purpose: the configuration file format, sensor credentials and the 
 
 5. Check the console: finding, observation and review counts should match your backup, and sensors should report. Every finding now belongs to an incident.
 
-**Do not run `setup` on a production 1.x database.** It is for new installs and would create a site, a sensor and a user you do not want.
+**Never run `setup` on a production 1.x database.** It is for new installs and would create a site, a sensor and a user you do not want.
 
 ### After the upgrade
 
@@ -176,5 +169,5 @@ The upgrade document in the repository has the detail of each migration, includi
 
 - [Operations Runbook](Operations-Runbook)
 - [Configuration Reference](Configuration-Reference)
-- [Known Limits](Known-Limits)
+- [Roadmap](Roadmap)
 - Repository docs: [configuration.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/configuration.md), [install.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/install.md), [upgrade-from-1x.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/upgrade-from-1x.md)

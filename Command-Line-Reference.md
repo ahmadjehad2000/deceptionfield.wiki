@@ -1,10 +1,10 @@
 # Command-Line Reference
 
-This page lists every `deceptionfield` command defined in `deceptionfield/cli.py`, with a one-line purpose and an example. It also lists the agent's own commands.
+This page lists every `deceptionfield` command, with a one-line purpose and an example. It also lists the agent's own commands.
 
 ## How to run a command
 
-On a Compose install the command runs inside a one-off `manager` container, as the install document shows for `setup-code`:
+On a Compose install the command runs inside a one-off `manager` container:
 
 ```sh
 docker compose --project-directory "$HOME/deceptionfield" -f "$HOME/deceptionfield/compose.yaml" \
@@ -26,9 +26,8 @@ Things to know:
 
 - `--config` is required for every command except `init` and `mcp-stdio`.
 - Commands that change tenancy or access act as a system actor (`cli:<user>`) and are written to the audit log.
-- The `manager` container mounts `manager/` read-only at `/config` and runs as uid 10001. A command that writes a file (`--out`) needs a writable directory mounted into the container. The installer does this for the sensor key with `-v "$DF_HOME/sensor:/sensor"`. The examples below that mount `out/` follow the same pattern; the project's documents show these commands only in their bare form (`deceptionfield --config manager.toml ...`), so treat the mounted form as a pattern to adapt, not a documented procedure.
+- The `manager` container mounts `manager/` read-only at `/config` and runs as uid 10001. A command that writes a file (`--out`) needs a writable directory mounted into the container. The installer does this for the sensor key with `-v "$DF_HOME/sensor:/sensor"`. The examples below that mount `out/` follow the same pattern.
 - Commands that print to standard output can be redirected on the host. Add `-T` to `run` when you redirect, as the installer does.
-- The `rusefield` command still works as an alias of `deceptionfield`.
 
 ## First run and setup
 
@@ -36,7 +35,7 @@ Things to know:
 |---|---|---|
 | `init BASE [--host HOST]... [--first-run]` | Create the directory layout, configuration and secrets under `BASE`. `--first-run` creates no `operator.pass`: the first administrator is made with a setup code. Needs no `--config` | Run by the installer: `docker run --rm -v "$DF_HOME:/data" IMAGE init /data --first-run` |
 | `migrate` | Apply database migrations | `dfctl migrate` |
-| `setup [--sample FILE] [--sensor-key-out FILE] [--first-run]` | Migrate and seed a first site and sensor from a sample workspace. `--first-run` creates no `operator` user. For new installs only: do not run it on an upgraded 1.x database | Run by the installer |
+| `setup [--sample FILE] [--sensor-key-out FILE] [--first-run]` | Migrate and seed a first site and sensor from a sample workspace. `--first-run` creates no `operator` user. For new installs only: never run it on an upgraded 1.x database | Run by the installer |
 | `setup-code` | Print a one-time code for creating the first administrator. Valid 24 hours, replaces any earlier code, refused once an organization administrator exists or setup is complete | `dfctl setup-code` |
 | `check` | Run the framework's system checks against the configuration | `dfctl check` |
 
@@ -135,7 +134,7 @@ A separate command, installed with the package:
 deceptionfield-verify-update DIR --trusted-key keys/release.pub --version X
 ```
 
-`DIR` holds the downloaded release files and `X` is the package version. It checks the Ed25519 signature over `SHA256SUMS`, then every file against it, without installing anything. This applies once a release is published. See [Security Model](Security-Model).
+`DIR` holds the downloaded release files and `X` is the package version. It checks the Ed25519 signature over `SHA256SUMS`, then every file against it, without installing anything.
 
 ## The agent's commands
 

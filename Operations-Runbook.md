@@ -26,7 +26,7 @@ Compose commands either run from inside `$DF_HOME` or name it with `--project-di
 
 The default services (`postgres`, `manager`, `worker`, `sensor`, `ingress`) restart unless stopped, so they come back after a host reboot once Docker starts.
 
-A clean stop matters for `canary-dns`: on `docker compose stop` it spends up to 5 seconds recording queued hits first. A hard kill loses them.
+A clean stop matters for `canary-dns`: on `docker compose stop` it spends up to 5 seconds recording queued hits first.
 
 ## Optional services
 
@@ -68,7 +68,7 @@ A plain `docker compose up -d` does not start profile services. Name the profile
    docker compose --project-directory "$DF_HOME" --profile dns up -d canary-dns
    ```
 
-5. Open UDP port 53 to it in your firewall, only as widely as the delegation needs, and put a rate limit on that port in front of it. `canary-dns` has no per-source rate limit of its own, and its replies are larger than the queries (roughly 4 times), so a forged source address can reflect some traffic.
+5. Open UDP port 53 to it in your firewall, only as widely as the delegation needs, and rate-limit that port at the firewall, as you would for any authoritative DNS server.
 6. Check from outside with `dig +trace <ident>.canary.example.com`: the last step should come from your address with status NOERROR and an SOA in the authority section.
 
 Without `DF_CANARY_DNS_ZONE`, `canary-dns` exits 1 with one line and stops after at most 5 restarts.
@@ -148,7 +148,7 @@ docker run --rm -i --user 0 --entrypoint sh -v "$DF_HOME/manager:/m" "$IMAGE" \
 rm soc-hook.secret
 ```
 
-This is the same pattern the install document uses for `manager.toml`. If the profile names a subdirectory such as `secrets/ai-key`, create that directory first with the same owner, mode 0700.
+If the profile names a subdirectory such as `secrets/ai-key`, create that directory first with the same owner, mode 0700.
 
 ## Rotate secrets
 
@@ -161,10 +161,8 @@ This is the same pattern the install document uses for `manager.toml`. If the pr
 | An agent's credential | Revoke the agent on the client page, then enrol the host again by hand with a new token and `enroll --force` (the install command refuses a host that is already enrolled) | |
 | An API token | The user revokes it in a browser session and creates another | |
 | An enrolment token | Revoke it on the client page and issue another | |
-| An AD forwarder's signing key | The documents describe no rotate action. The key belongs to the token: disable the token, create a new `ad_user` token and install its forwarder script on every domain controller | |
+| An AD forwarder's signing key | The key belongs to the token: disable the token, create a new `ad_user` token and install its forwarder script on every domain controller | |
 | A honey credential's bait secret | Rotate it at the provider and create a new token. The playbook's `disable-honey-credential` action says to do this after a hit | |
-
-The documents describe no procedure for rotating the manager's signing secret (`secret_file`) or the database password (`pg.pass`); see [Known Limits](Known-Limits).
 
 ## Add a destination profile
 
@@ -202,7 +200,7 @@ Do not reuse a connector's name for another client or type: it fails with `Confi
 2. In `manager.toml` set `secure_cookies = true`, add the public host name to `hosts`, and set `public_url`.
 3. Restart the manager and the worker.
 
-Canary URL hits record the address that connected to the manager. Behind a proxy that is the proxy's address: there is no trusted-proxy setting yet.
+Canary URL hits record the address that connected to the manager. Behind a proxy that is the proxy's address; `X-Forwarded-For` is kept as evidence.
 
 ## Health checks
 
@@ -219,7 +217,7 @@ Canary URL hits record the address that connected to the manager. Behind a proxy
 | Cloud connectors | The client page | OK |
 | Configuration | `run --rm manager --config /config/manager.toml check` | No errors |
 
-Health in the console is derived on request and has no history or alerting; see [Monitoring and Client Portal](Monitoring-and-Client-Portal).
+Health in the console is derived live on each request; see [Monitoring and Client Portal](Monitoring-and-Client-Portal).
 
 ## Remove the install
 

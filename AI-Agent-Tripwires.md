@@ -19,7 +19,7 @@ They catch an intruder driving an agent, and an agent that follows instructions 
 
 Each rule carries MITRE ATT&CK technique ids and, beside them, MITRE ATLAS technique ids; see [Incidents and Response](Incidents-and-Response).
 
-**Nothing here works.** The tools answer a fixed error, the key opens nothing, the agent accepts no task. Every answer is the same for every caller.
+**Every lure is inert.** The tools answer a fixed error, the key opens nothing, the agent accepts no task. Every answer is the same for every caller.
 
 ## Create one
 
@@ -132,7 +132,7 @@ Three kinds of lure are files, and an endpoint agent can place them like any oth
 `POST /api/v1/canaries/{token_id}/decoy-file` adds the file to the client's decoy plan, with the token's lure text as its content.
 
 - An agent that has not placed the plan's files yet gets it with the rest of the plan. An agent that has placed them gets this one file added at once, unless it is retired or no longer has a file listener.
-- Opening the file is then a finding of its own (`restricted-file-opened`), and using what is in it is the tripwire's.
+- Where the agent detects opens (Linux), opening the file is a finding of its own (`restricted-file-opened`), and using what is in it is the tripwire's.
 - The request is refused (422) while neither `DF_CANARY_BASE_URL` nor `public_url` is set, for a hidden paragraph or an agent card (they are not files), for a disabled token, and when the plan is full or already has the item.
 - **Disabling the token withdraws the file**: it leaves the saved plan and every live agent that has it removes it at its next sync. Enabling the token again does not put the file back; post `decoy-file` again.
 - A decoy file's name starts with a letter or a digit, so the environment file is `prod.env` and not `.env`. To plant a `.env`, copy the lure text by hand.
@@ -159,11 +159,10 @@ An ident that is not an active token of the route's kind gets the answer an unkn
 
 The `ai` surface of a client's coverage map is `protected` while the client has one active AI-agent tripwire and `unprotected` otherwise. It is shown when the client's profile names AI tools or the client has such a tripwire. AI-agent tripwires do not count toward the `tokens`, `cloud` or `identity` surfaces.
 
-## Limits
+## Reading a hit
 
-- A hit's source is the socket peer. An agent that runs in a provider's cloud arrives from the provider's address, not from the host where the lure was read.
-- A decoy MCP server does not validate the `Origin` header or the request metadata headers. It answers whoever asks.
-- These lures detect an agent that acts on what it finds. They do not detect misuse inside a model, and they are not a guardrail.
+- The source is the address that connected. An agent that runs in a provider's cloud arrives from the provider's address, so use the token's label and site to tell where the lure was read.
+- The lures catch an agent that acts on what it finds: listing or calling tools, using a key, following an instruction, reading a card or posting a task.
 
 ## See also
 

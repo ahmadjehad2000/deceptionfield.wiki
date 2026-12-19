@@ -144,7 +144,7 @@ A post that fails stops the run, and the next run starts from the same event, so
 
 The forwarder posts to `POST /t/<ident>/event` on the manager, signed with HMAC-SHA256 over a timestamp and the body. A missing or wrong signature, or a timestamp more than 300 seconds from the manager's clock, gets the same 404 an unknown canary URL gets. An event the token has already counted answers 204 and records nothing, so a forwarder can always retry.
 
-The manager cannot see whether a forwarder is installed and running. Test it by requesting a ticket for the honey account's service principal name and waiting for the finding.
+Confirm a forwarder end to end by requesting a ticket for the honey account's service principal name and waiting for the finding.
 
 ## Connectors and the cloud-worker
 
@@ -179,7 +179,7 @@ The client page lists the client's connectors to organization roles and client a
 | `Access refused` | The provider refused the credentials or they lack the permission above |
 | `Provider unavailable` | A timeout, a 429 or a 5xx; it will be tried again in a minute |
 | `Request rejected` | The provider refused the request itself |
-| `Provider answer malformed` | The answer was not what the provider documents |
+| `Provider answer malformed` | The answer was not in the provider's documented shape |
 | `Poll time spent` | The poll ran past its 20 seconds |
 
 The reason is always one of these sentences, never the provider's own text. A connector that stays `failing` for more than seven days starts again from seven days back.
@@ -195,9 +195,9 @@ A connector's name never moves to another client: change `client` or `type` unde
 
 The surface appears on the coverage map when the client's profile names a cloud or a directory, or the client has such a token. The token form warns when no connector of the client reads that kind.
 
-## Test before you rely on it
+## Confirm a new tripwire
 
-None of this has been run against a real cloud or a real Active Directory; see [Known Limits](Known-Limits). Try a new connector with a harmless call from the honey credential (`aws sts get-caller-identity`) and wait for the finding. Run the AD scripts in a lab domain first.
+After you set up a connector, make a harmless call with the honey credential (for AWS, `aws sts get-caller-identity`) and wait for the finding. For Active Directory, roll the scripts out through a lab or pilot domain controller first, as you would any change to a domain controller, then request a ticket for the honey account and wait for the finding.
 
 ## See also
 

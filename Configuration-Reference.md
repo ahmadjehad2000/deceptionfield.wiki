@@ -14,15 +14,15 @@ This page lists every documented setting: the Compose environment file `.env`, t
 
 The manager and the workers read `manager.toml` at start. **Restart the processes that read a setting after you change it.**
 
-When you run the manager outside Compose, set `DECEPTIONFIELD_CONFIG` to the file's path or pass `--config` to the CLI. The 1.x variable `RUSEFIELD_CONFIG` still works as a fallback.
+When you run the manager outside Compose, set `DECEPTIONFIELD_CONFIG` to the file's path or pass `--config` to the CLI.
 
 ## The `.env` file
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `DF_HOME` | `$HOME/deceptionfield` | The install directory. Required by the Compose file |
-| `DF_IMAGE` | `ghcr.io/deceptionfield/deceptionfield` | Image repository. No image is published there yet: an install from a checkout sets `deceptionfield` |
-| `DF_VERSION` | `2.0.0-alpha.0` | Image tag. An install from a checkout sets `dev` |
+| `DF_IMAGE` | `ghcr.io/deceptionfield/deceptionfield` | Image repository. An install from a checkout sets `deceptionfield` |
+| `DF_VERSION` | `0.2.1` | Image tag. An install from a checkout sets `dev` |
 | `DF_MANAGER_PORT` | `19720` | Host port for the manager, published on `127.0.0.1` |
 | `DF_SENSOR_PORT` | `19721` | Host port for the sensor, published on `127.0.0.1` |
 | `COMPOSE_PROJECT_NAME` | `deceptionfield` | Compose project name, used for the containers and the database volume |
@@ -62,7 +62,7 @@ password_file = "pg.pass"
 | `secure_cookies` | Set to `true` behind an HTTPS entry point |
 | `[postgres]` | `name`, `host`, `port`, `user`, `password_file` |
 | `public_url` | Optional, such as `"https://df.example.com"`. The manager address written into deployment kits and agent install commands, the base of canary URLs when `DF_CANARY_BASE_URL` is unset, and what makes the incident link in a notice absolute. Its host name must be listed in `hosts`. Without it, a kit uses the address of the request that made it |
-| `sensor_image` | Optional. The container image named in a deployment kit's command. Its default names a registry image that is not published yet, so set it on an install from a checkout if you deploy remote Docker sensors |
+| `sensor_image` | Optional. The container image named in a deployment kit's command. Set it to an image the sensor hosts can pull when you deploy remote Docker sensors |
 | `agent_download_base` | Optional. Makes agent install commands download the binaries from another base URL, for example a mirror. The checksums still come from the manager's `SHA256SUMS`, so the mirror must serve the same bytes |
 | `report_font` | Optional. The path of a TrueType font file (`.ttf`), relative to the configuration file's directory, used for monthly reports. Without it reports use the built-in Helvetica, which draws Latin-1 text only. Read by the worker: restart it after a change. A path that cannot be loaded fails every report with `Render failed` |
 | `ai_daily_calls` | AI calls each client may make per UTC day. Default 200 |

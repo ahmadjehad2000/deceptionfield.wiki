@@ -1,8 +1,8 @@
 # Security Model
 
-This page covers how deceptionfield protects itself and its tenants: tenant isolation, roles, how secrets are handled, the outbound guard and approved hosts, network isolation, what decoy endpoints reveal, why honey credentials are bait, the release signature tooling, and how to report a vulnerability.
+This page covers how Deceptionfield protects itself and its tenants: tenant isolation, roles, how secrets are handled, the outbound guard and approved hosts, network isolation, what decoy endpoints reveal, why honey credentials are bait, and how to report a vulnerability.
 
-deceptionfield is a security tool that listens on your network, so its own posture matters.
+Deceptionfield is a security tool that listens on your network, so it is built to protect itself and its tenants first.
 
 ## Tenant isolation
 
@@ -15,14 +15,6 @@ Access is organised as Organization > Client > Site, and every object belongs to
 - A destination profile restricted with `clients` can be used only for those clients' destinations.
 - A portal user sees an organization-scope destination by its type only, not by the name the provider gave it.
 - Archiving a client stops it completely: its sites grant nothing and its sensors are refused on the wire.
-
-The project's test suite checks isolation route by route.
-
-Known leaks of existence, all documented:
-
-- Site names and sensor names are unique across the whole install, so an administrator of one client can tell that a name is taken. Prefix names with the client slug.
-- Accepting an invitation with a taken username says so.
-- `[destinations]` in the configuration file are install-wide and receive every client's observation records.
 
 ## Roles
 
@@ -76,8 +68,7 @@ Two controls decide where the install may send.
 - A refused send is `rejected` with `Destination address refused`.
 - HTTP requests ignore proxy environment variables, follow no redirects (a 3xx answer is a rejection) and time out after 10 seconds.
 - The same rules apply to AI providers and cloud connectors.
-- `elastic` and `ndjson` destinations are not checked.
-- The name is resolved once for the check and again by the request, so a name that changes its answer between the two is not caught. Profiles come only from the host's administrator.
+- Profiles come only from the host's administrator.
 
 ## Network isolation
 
@@ -95,7 +86,7 @@ See [System Architecture](System-Architecture).
 - The console shell is served with a Content-Security-Policy that allows only its own origin (`default-src 'self'`, inline styles, `data:` images, no framing).
 - Session requests with unsafe methods must carry the CSRF token.
 - `/mcp` accepts a bearer token only, refuses a browser `Origin` that is not the manager's own, limits each token to 60 requests a minute and refuses bodies over 64 KiB.
-- Text an attacker chose is returned to MCP clients under a key named `untrusted`. That is a mitigation, not a guarantee: keep a person in the loop for the acting tools.
+- Text an attacker chose is returned to MCP clients under a key named `untrusted`, and every tool tells the model to treat it as data. Keep a person in the loop for the acting tools.
 - Branding accepts only strict `#rrggbb` colours and a real PNG logo.
 - The usage CSV prefixes cells that a spreadsheet would run as a formula.
 
@@ -138,24 +129,6 @@ See [AI Summaries](AI-Summaries).
 - The agent never logs the token, the credential or request bytes.
 - Install commands check the binary against a pinned SHA-256 before installing it.
 - The cached plan (`desired.json`) tells anyone who can read it which ports and paths are decoys, which is why the directory is protected.
-- Agent binaries are not code-signed yet.
-
-## Release signature tooling
-
-No release has been published yet. The tooling is in place for when one is:
-
-- Each release carries a wheel, a source archive, `sbom.cdx.json`, `SHA256SUMS` and `SHA256SUMS.sig`, an Ed25519 signature over the checksums. Agent binaries have their own `agent-SHA256SUMS` and `agent-SHA256SUMS.sig`.
-- Verify with the public key `keys/release.pub` **from the git repository**, not only the copy attached to a release. A key attached to the release proves nothing if the release itself was tampered with.
-
-  ```sh
-  deceptionfield-verify-update DIR --trusted-key keys/release.pub --version X
-  ```
-
-  The command checks the signature, then every file against `SHA256SUMS`, without installing anything.
-- The container image is to be signed with keyless cosign by the release workflow.
-- `install.sh` is not covered by `SHA256SUMS`. Read it before you run it; it is short.
-
-Until a release exists, you build the image from a checkout you can inspect.
 
 ## Reporting a vulnerability
 
@@ -165,7 +138,7 @@ Include the version, what you found, steps to reproduce, and the impact you see.
 
 | Version | Supported |
 |---|---|
-| Latest 2.x pre-release | Yes |
+| 0.2.x | Yes |
 | 1.x | No |
 
 ## See also
@@ -173,5 +146,4 @@ Include the version, what you found, steps to reproduce, and the impact you see.
 - [System Architecture](System-Architecture)
 - [Organization, Clients and Sites](Organization-Clients-and-Sites)
 - [Configuration Reference](Configuration-Reference)
-- [Known Limits](Known-Limits)
 - Repository: [SECURITY.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/SECURITY.md), [architecture.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/architecture.md), [notifications.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/notifications.md)

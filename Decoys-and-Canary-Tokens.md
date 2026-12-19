@@ -55,7 +55,7 @@ Advanced placements (several listeners, expiry, exceptions) are authored as a wo
 
 ## File decoys
 
-An agent in endpoint mode places the plan's decoy files on the host and reports opens and changes (`restricted-file-opened`, high; `decoy-drift`, critical). Locations, per-OS capabilities and what the agent changes on Windows are in [Deploying Agents and Sensors](Deploying-Agents-and-Sensors).
+An agent in endpoint mode places the plan's decoy files on the host. It reports changes, renames and deletions on every platform (`decoy-drift`, critical), and opens on Linux (`restricted-file-opened`, high). Locations, per-OS capabilities and what the agent changes on Windows are in [Deploying Agents and Sensors](Deploying-Agents-and-Sensors).
 
 A file event carries the actor: the local user, process and pid, as far as the OS reports them. It never contains file contents.
 
@@ -108,7 +108,7 @@ DNS tokens need a zone delegated to `canary-dns`. Until `DF_CANARY_DNS_ZONE` is 
 
 What a hit never records: cookies, the `Authorization` header, query parameter values, the referer's query, fragment or user name and password, and any other header. Values in a query string can carry secrets from whoever triggered the token, so only the names are kept.
 
-**The source address.** For a URL hit it is the address that connected to the manager. Behind a reverse proxy or load balancer that is the proxy's address: there is no trusted-proxy setting yet, so `X-Forwarded-For` is kept as evidence (it can be forged) and never used as the source. For a DNS hit the source is always a resolver, not the person who looked the name up, and the finding says so.
+**The source address.** For a URL hit it is the address that connected to the manager. Behind a reverse proxy or load balancer that is the proxy's address; `X-Forwarded-For` is kept as evidence and never used as the source, because a client can set it to anything. For a DNS hit the source is always a resolver, not the person who looked the name up, and the finding says so.
 
 ### Folding
 
@@ -120,11 +120,11 @@ A hit over the site's or client's observation quota is dropped, with a warning a
 
 Chat and mail services fetch links to draw a preview, which also triggers a URL token. A preview is not suppressed, because it means someone pasted the token into that service. The evidence says "link preview by <service>", and the attribution says the address is likely the service's.
 
-Previews are recognised by user agent from a fixed table: Slack, Microsoft Teams, Microsoft Outlook or Teams, Discord, Telegram, WhatsApp, Facebook, X, LinkedIn and Mattermost. The user agent is chosen by the client and can be forged, so this is a likely reading, not proof. Outlook Safe Links has no user agent of its own and is not matched.
+Previews are recognised by user agent from a fixed table: Slack, Microsoft Teams, Microsoft Outlook or Teams, Discord, Telegram, WhatsApp, Facebook, X, LinkedIn and Mattermost. The user agent is chosen by the client, so the evidence presents the service as the likely source.
 
-### Recording and loss
+### Recording
 
-Hits are recorded after the answer has been sent, by a background recorder that holds at most 1000 waiting hits. When that queue is full a hit is dropped and counted, with a warning at most once a minute. Hits still waiting when a process exits are lost: on a clean stop `canary-dns` spends up to 5 seconds recording them first, but a hard kill or a crash loses them.
+Hits are recorded after the answer has been sent, by a background recorder, so an answer never waits on the database. The recorder holds up to 1000 waiting hits; beyond that a hit is dropped and counted, with a warning in the log at most once a minute. On a clean stop `canary-dns` spends up to 5 seconds recording waiting hits first.
 
 ### Privacy
 

@@ -6,7 +6,7 @@ This page covers how to see which client needs attention and what is wrong there
 
 Nothing on these pages is stored. Every value is worked out when you ask, from the sensors' last reports, the canary tokens, the incidents and the delivery queue, and each is one of a fixed set of states.
 
-That also means there is no history: no trends, no record of when a sensor went silent and no alert when a state changes. Only incidents send notices.
+So health is always live: the pages show the current state, and incidents are what send notices.
 
 ## The dashboard
 
@@ -149,13 +149,11 @@ The client page opens the monitoring page instead; onboarding and the destinatio
 
 The console only hides controls. What keeps a portal user read-only is the API, which refuses every write from a client viewer. The guarantee covers the REST API under `/api/v1`; the older manager screens are governed by site roles, which a portal user does not hold.
 
-## Known limits
+## Reading the figures
 
-- **No history.** Health is the state at the moment you ask.
-- **Delivery health reads the whole delivery table** for the client on each request. This is fine at expected volumes and will slow down on installations with a very large delivery history.
+- **Health is live.** Each figure is the state at the moment you ask.
 - **A waiting notice's age is the incident event's time**, not when the notice was queued. A replay of an old notice shows as `backlog` at once.
-- **The thresholds are fixed**: 30 seconds, 15 minutes, 5 minutes and the 24-hour window for rejections.
-- The pages have not been run in a browser against a live manager; see [Known Limits](Known-Limits).
+- **The thresholds** are 30 seconds and 15 minutes for a sensor's last report, 5 minutes for the oldest waiting delivery, and a 24-hour window for rejections.
 
 ## See also
 

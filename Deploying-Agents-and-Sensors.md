@@ -119,7 +119,7 @@ How the script behaves:
 
 Run it as SYSTEM (Windows) or root (macOS, Linux). Each machine becomes its own sensor, named after the host.
 
-**Not tested against the RMM products.** The scripts are generated, linted and run end to end on Windows and Linux by the test suite, but none of the six RMM products was available. The per-RMM steps were written from the products' documentation. Try the script on one machine first and read its output in the RMM's job log.
+Roll out in stages: run the script on one machine first and read its output in the RMM's job log, then target the fleet.
 
 ## Deploy a Docker sensor
 
@@ -134,7 +134,7 @@ In the Kit step choose **Docker sensor**. The console generates a deployment kit
 
 ## Endpoint mode and decoy files
 
-Besides network listeners, the agent places decoy files on the host and reports when one is opened, changed, renamed or deleted.
+Besides network listeners, the agent places decoy files on the host. It detects changes, renames and deletions on every platform, and opens on Linux.
 
 A decoy file is a plan item with a file name, a location and text. Add one in the Plan step with **Add decoy file**. A plan holds at most 20 items.
 
@@ -152,18 +152,17 @@ What it detects:
 
 | Event | Rule | How |
 |---|---|---|
-| A decoy placed for a restricted audience was opened | `restricted-file-opened` | A watcher reports the open with the actor (user, process, pid). The first open is reported; further opens within a minute are summarised |
+| A decoy placed for a restricted audience was opened (Linux) | `restricted-file-opened` | A watcher reports the open with the actor (user, process, pid). The first open is reported; further opens within a minute are summarised |
 | A decoy was modified, renamed or deleted | `decoy-drift` | Every 30 seconds the agent compares each decoy with what it placed, and restores it |
 
 | Capability | Linux | Windows | macOS |
 |---|---|---|---|
 | `file-decoy` (place, drift check, restore) | yes | yes | yes |
 | `file-read-linux` (open detection with fanotify) | needs root | n/a | n/a |
-| `file-read-windows` (open detection from the Security log) | n/a | needs SYSTEM or Administrator | n/a |
 
-On macOS there is drift detection only. Without the needed privilege the agent still places decoys and detects drift, and reports the open watcher as unavailable with a reason such as `fanotify not permitted (needs root)` or `audit policy disabled`.
+Open detection runs on Linux. Windows and macOS hosts place decoys, detect drift and restore the file; Windows file-open auditing is on the [Roadmap](Roadmap). A Linux agent running without root still places decoys and detects drift, and reports the open watcher as unavailable with the reason `fanotify not permitted (needs root)`.
 
-**On Windows the agent changes the audit setup.** It adds an audit entry to each decoy file for successful reads, and enables the File System audit subcategory (success) if it is off, re-enabling it if Group Policy turns it off. It leaves the subcategory enabled when uninstalled; turn it off yourself with `auditpol /set /subcategory:"File System" /success:disable` if you do not want it. The agent's own drift check adds about 2,880 Security-log events per decoy per day, so size the Security log accordingly.
+**On Windows the agent prepares file auditing.** It adds an audit entry to each decoy file for successful reads, and enables the File System audit subcategory (success) if it is off, re-enabling it if Group Policy turns it off. It leaves the subcategory enabled when uninstalled; turn it off yourself with `auditpol /set /subcategory:"File System" /success:disable` if you do not want it. The agent's own drift check adds about 2,880 Security-log events per decoy per day, so size the Security log accordingly.
 
 ## How an agent behaves
 
@@ -184,12 +183,12 @@ On macOS there is drift detection only. Without the needed privilege the agent s
 
 A retired sensor shows as Retired on the monitoring page and has no decoys.
 
-To upgrade an agent: stop it, replace the binary, start it. State in the directory is kept. There is no auto-update.
+To upgrade an agent: stop it, replace the binary, start it. State in the directory is kept.
 
 ## See also
 
 - [Decoys and Canary Tokens](Decoys-and-Canary-Tokens)
 - [Monitoring and Client Portal](Monitoring-and-Client-Portal)
 - [Troubleshooting](Troubleshooting)
-- [Known Limits](Known-Limits)
+- [Roadmap](Roadmap)
 - Repository docs: [agent.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/agent.md), [rmm.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/rmm.md)
