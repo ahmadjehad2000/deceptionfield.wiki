@@ -1,6 +1,6 @@
 # AI Summaries
 
-This page covers the optional AI layer: what it does, which providers it supports, how to turn it on, what is sent and what is redacted, the daily budget, and what works without it (everything).
+This page covers the optional AI layer: what it does, which providers it supports, how to turn it on, what is sent and what is redacted, the daily budget, decoy replies by a self-hosted model, and what works without it (everything).
 
 ## Off by default
 
@@ -10,7 +10,7 @@ AI is optional and off by default. With no provider set, every screen, route and
 - decoy plans come from templates in their own order,
 - monthly reports carry their fixed recommendations.
 
-One rule holds everywhere: **only the `ai-worker` service calls a provider.** The manager, which answers the console and the API, never does, and neither does the delivery worker. So no page waits on a provider, and a slow provider never delays a delivery.
+For summaries and report narratives, **only the `ai-worker` service calls a provider.** The console, the API and the delivery worker never wait on one, so a slow provider never delays a page or a delivery. The one other use is [decoy replies](#decoy-replies), which ask only a self-hosted provider, never a hosted one.
 
 ## What it does
 
@@ -18,6 +18,7 @@ One rule holds everywhere: **only the `ai-worker` service calls a provider.** Th
 |---|---|---|
 | Incident summary | An analyst or operator asks for one on the incident page. The `ai-worker` generates it | The playbook explanation |
 | Report narrative | The `ai-worker` renders a client's monthly report, with an opening paragraph | The report without the opening paragraph |
+| Decoy replies | A research decoy gets something its script has no answer for | The scripted answer |
 
 A summary is shown beside the playbook explanation and never replaces it.
 
@@ -25,7 +26,7 @@ Not available: chat, automatic response actions, fine-tuning, and ranking a deco
 
 ## Providers
 
-Two provider types are supported, defined by the host administrator in `manager.toml`:
+Two provider types are supported. An MSSP admin defines them in **Settings, AI, AI providers**, or the host administrator does in `manager.toml`:
 
 | `type` | What it is | `url` | Treated as hosted by default |
 |---|---|---|---|
@@ -49,7 +50,7 @@ allow_http = true
 ```
 
 - `hosted = true` means someone else runs the provider: its input is always redacted and carries no free-text evidence. Set `hosted = false` only for a provider you run.
-- The key stays in its file. It is read for each call and is never stored, logged, audited or returned by the API.
+- A key typed in the console is stored encrypted and never shown again; a key in a file stays in its file. It is read for each call and is never logged, audited or returned by the API.
 - An unknown field, or a profile that does not validate, makes the profile unavailable; the worker log names the field.
 
 The full field list is in [Configuration Reference](Configuration-Reference).
@@ -58,7 +59,7 @@ The full field list is in [Configuration Reference](Configuration-Reference).
 
 Two switches, and a call is made only when both are on.
 
-1. **The organization's provider.** An organization administrator opens `/app/settings/ai` and picks one of the profiles the host configuration names, or none. The console and the API show a profile's name, type and whether it is hosted, never its URL or key.
+1. **The organization's provider.** An MSSP admin opens **Settings, AI** and picks a profile under **Provider in use**, or none. The provider choice and the API show a profile's name, type and whether it is hosted, never its URL or key.
 2. **The client's opt-in.** Each client is off until an organization administrator or the client's admin turns on the **AI summaries** switch on the client page. Others see the state in words.
 
 Both changes are in the audit log.
@@ -123,7 +124,7 @@ What a decoy records is written by whoever touched it, and may be written to mis
 
 ## Budget
 
-Each client may make 200 calls per UTC day by default (`ai_daily_calls` in `manager.toml`). Past that a call is refused with `AI budget reached`.
+Each client may make 200 calls per UTC day by default (**Settings, AI, AI calls per client per day**, or `ai_daily_calls` in `manager.toml`). Decoy replies have their own budget. Past that a call is refused with `AI budget reached`.
 
 - Calls that failed count; refused ones do not.
 - A call left open by an `ai-worker` that died is closed as failed after 5 minutes.
@@ -141,7 +142,7 @@ A failed summary or refused request shows one fixed sentence:
 | `AI budget reached` | The client's daily call budget is spent |
 | `AI is not enabled for this client` | The client's opt-in is off |
 | `No AI provider is set` | The organization has not picked a provider |
-| `Provider is not configured` | The chosen profile is missing from, or invalid in, the host configuration, or its key file is missing or empty |
+| `Provider is not configured` | The chosen profile is missing or invalid, or its key is missing or empty |
 | `Provider unavailable` | The provider could not be reached, or answered 408, 429 or 5xx |
 | `Provider rejected the request` | The provider answered with another error status |
 | `Provider address refused` | The outbound guard refused the provider's address; see `allow_private` and `allow_http` |
@@ -151,7 +152,30 @@ A failed summary or refused request shows one fixed sentence:
 
 ## Changing a model
 
-Every profile names its model. To change a model, edit the profile's `model` and restart the manager, the worker and the `ai-worker`.
+Every profile names its model. To change a model, edit the profile's `model` in **Settings, AI**: every process takes it up within 10 seconds. A profile in `manager.toml` is read at start: edit it there and restart the manager, the worker and the `ai-worker`.
+
+## Decoy replies
+
+A scripted decoy gives the same answer to everything it was not written for, and an intruder who tries a few things notices. With a self-hosted model set, a decoy on a research deployment asks the manager to write those answers instead:
+
+| Surface | When it asks | Without an answer |
+|---|---|---|
+| Telnet's shell | A command it has no script for | `command not found` |
+| The HTTP decoy | A `GET` for a path that is not a planted item | 404 |
+| POP3 | A message is read: the model writes its body once | The scripted message |
+| The Ollama and OpenAI-compatible decoys | A chat or completion request | The scripted refusal |
+
+It is **on by default once a self-hosted provider is set**, and off otherwise. A reply is written only when:
+
+- **Settings, AI, Decoys answer with a self-hosted model** is `auto` (the default), not `off` (`[replies] mode`);
+- a self-hosted provider is set: **Provider for decoy replies**, or else the organization's provider. A provider is self-hosted when its profile says `hosted = false`. **A hosted provider is never used for this and cannot be chosen for it**: what an intruder typed would leave your network;
+- the decoy's sensor uses research capture;
+- the client has not opted out: **Decoys answer with the self-hosted model** in the onboarding wizard's first step (on by default), and **Decoy replies** on the client page;
+- the client's decoys asked fewer than **Decoy replies per client per day** times today (500 by default).
+
+**Known issue in 0.2.4rc1:** on a Compose install the manager, which makes this call, is only on internal networks and probably cannot reach the provider, so decoys give their scripted replies. See [Troubleshooting](Troubleshooting#known-issues-in-024rc1).
+
+Bounds: the model has 3 seconds; the decoy sends at most 2 KB of input and its persona, never the client's name; a connection asks at most 24 times; the same input in the same conversation gets the same answer for an hour. No reply is stored. The evidence marks an HTTP page the model wrote, with the profile under **Answered with**. Agents of 0.2.3 never ask. See [Decoy replies](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/llm-replies.md).
 
 ## See also
 
@@ -159,4 +183,5 @@ Every profile names its model. To change a model, edit the profile's `model` and
 - [Reports and Usage](Reports-and-Usage)
 - [Configuration Reference](Configuration-Reference)
 - [Security Model](Security-Model)
-- Repository docs: [ai.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/ai.md)
+- [Lateral Movement and Research](Lateral-Movement-and-Research)
+- Repository docs: [ai.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/ai.md), [llm-replies.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/llm-replies.md)

@@ -24,7 +24,7 @@ So `dfctl setup-code` is the command above.
 
 Things to know:
 
-- `--config` is required for every command except `init` and `mcp-stdio`.
+- `--config` is required for every command except `init`, `mcp-stdio` and `detections validate`.
 - Commands that change tenancy or access act as a system actor (`cli:<user>`) and are written to the audit log.
 - The `manager` container mounts `manager/` read-only at `/config` and runs as uid 10001. A command that writes a file (`--out`) needs a writable directory mounted into the container. The installer does this for the sensor key with `-v "$DF_HOME/sensor:/sensor"`. The examples below that mount `out/` follow the same pattern.
 - Commands that print to standard output can be redirected on the host. Add `-T` to `run` when you redirect, as the installer does.
@@ -33,11 +33,13 @@ Things to know:
 
 | Command | Purpose | Example |
 |---|---|---|
-| `init BASE [--host HOST]... [--first-run]` | Create the directory layout, configuration and secrets under `BASE`. `--first-run` creates no `operator.pass`: the first administrator is made with a setup code. Needs no `--config` | Run by the installer: `docker run --rm -v "$DF_HOME:/data" IMAGE init /data --first-run` |
+| `init BASE [--host HOST]... [--first-run] [--fetch] [--ssh] [--capture research\|standard] [--public-url URL] [--secure-cookies]` | Create the directory layout, configuration and secrets under `BASE`. `--first-run` creates no `operator.pass`: the first administrator is made with a setup code. `--fetch` turns payload fetching on, `--ssh` points the sensor at Cowrie and its log, `--capture standard` writes the organization's capture level. `--public-url` writes the public entry point's address (add its host with `--host`); `--secure-cookies` sends sign-in cookies over HTTPS only. Needs no `--config` | Run by the installer: `docker run --rm -v "$DF_HOME:/data" IMAGE init /data --first-run` |
 | `migrate` | Apply database migrations | `dfctl migrate` |
 | `setup [--sample FILE] [--sensor-key-out FILE] [--first-run]` | Migrate and seed a first site and sensor from a sample workspace. `--first-run` creates no `operator` user. For new installs only: never run it on a production database | Run by the installer |
 | `setup-code` | Print a one-time code for creating the first administrator. Valid 24 hours, replaces any earlier code, refused once an organization administrator exists or setup is complete | `dfctl setup-code` |
+| `mfa-reset USERNAME` | Clear an account's second factors and recovery codes and end its sessions; its next sign-in sets a new factor. Audited as `mfa.reset`. For a locked-out administrator | `dfctl mfa-reset alice` |
 | `check` | Run the framework's system checks against the configuration | `dfctl check` |
+| `demo` | Fill a fresh install with two demo clients whose hits raise every rule. Refused once the database holds clients or observations | `dfctl demo`, or `DF_DEMO=1` at install |
 
 ## Clients, sites and access
 
@@ -54,7 +56,7 @@ Things to know:
 | `grant USER --client C --client-role R` | Grant a client role: `client_admin` or `client_viewer` | `dfctl grant bob --client acme --client-role client_admin` |
 | `grant USER --site S --site-role R` | Grant a site role: `viewer`, `analyst`, `engineer` or `operator` | `dfctl grant carol --site acme-hq --site-role analyst` |
 | `revoke-access USER (--org \| --client C \| --site S)` | Remove a tenancy grant. At least one `mssp_admin` must always remain | `dfctl revoke-access bob --client acme` |
-| `user USERNAME SITE ROLE` | Create a user with a site role (`viewer`, `analyst`, `engineer`, `operator`). The password comes from `RF_NEW_PASSWORD` or a prompt | `dfctl user dave acme-hq viewer` (interactive prompt), or pass `-e RF_NEW_PASSWORD` to `run` |
+| `user USERNAME SITE ROLE` | Create a user with a site role (`viewer`, `analyst`, `engineer`, `operator`). The password comes from `DF_NEW_PASSWORD` or a prompt. The user adds a second factor at their first sign-in | `dfctl user dave acme-hq viewer` (interactive prompt), or pass `-e DF_NEW_PASSWORD` to `run` |
 | `quota SITE MAX_OBSERVATIONS` | Set a site's observation ceiling (a positive number) | `dfctl quota acme-hq 500000` |
 | `retention SITE DAYS [--execute]` | Preview retention for a site; with `--execute`, run it | `dfctl retention acme-hq 90` |
 
@@ -101,7 +103,12 @@ These are the commands the Compose services run. You do not normally run them by
 | `intel-worker [--once]` | Build and send STIX bundles over TAXII | `intel-worker` (profile `intelligence`) |
 | `ai-worker [--once]` | Generate incident summaries and render reports with a narrative | `ai-worker` (profile `ai`) |
 | `cloud-worker [--once]` | Poll the `[cloud.*]` connectors for uses of honey credentials | `cloud-worker` (profile `cloud`) |
+| `enrich-worker [--once]` | Download open GeoIP, network and blocklist data into `[enrich] data_dir` and profile every source address locally | `enrich-worker` (always on) |
+| `fetch-worker [--once]` | Fetch the payloads research sessions asked for, through `[fetch] egress` (Tor by default), and purge samples after retention | `fetch-worker` (profile `fetch`) |
+| `canary-smtp [--bind HOST:PORT]` | Receive mail for email tokens under `DF_CANARY_DNS_ZONE`; keeps the sender and subject, never a body. Default bind: `0.0.0.0:2525` | `canary-smtp` (profile `email`) |
 | `canary-dns [--bind HOST:PORT]` | Answer DNS canary tokens for `DF_CANARY_DNS_ZONE` over UDP. Default bind: `DF_CANARY_DNS_BIND`, else `0.0.0.0:53` | `canary-dns` (profile `dns`, runs with `--bind 0.0.0.0:5353`) |
+
+The `backup` service is not a `deceptionfield` command: it runs `backup.sh` on the PostgreSQL image. `docker compose run --rm backup now` takes one backup at once, and `docker compose run --rm backup restore FILE` restores one; see [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#scheduled-backups). The `caddy`, `tunnel` and `tor` services run their own images.
 
 ## Reports, usage and export checks
 
@@ -109,6 +116,7 @@ These are the commands the Compose services run. You do not normally run them by
 |---|---|---|
 | `report --client SLUG --month YYYY-MM [--out FILE]` | Render one client's report for a finished month now, as a PDF, without an AI narrative. Stores nothing. Default file: `<client>-<YYYY-MM>.pdf` in the current directory | `docker compose ... run --rm -v "$DF_HOME/out:/out" manager --config /config/manager.toml report --client acme --month 2026-11 --out /out/acme-2026-11.pdf` |
 | `usage export --from YYYY-MM --to YYYY-MM [--client SLUG] [--out FILE]` | Each client's usage per month as CSV, archived clients included. Writes to standard output without `--out` | `dfctl usage export --from 2026-11 --to 2026-12 > usage.csv` (add `-T` to `run`) |
+| `research export [--client SLUG] [--since YYYY-MM-DD] [--format jsonl\|csv] [--passwords] [--out FILE]` | What decoys captured, one row per sign-in or session. `--format` defaults to `jsonl`. `--passwords` adds decrypted cleartexts (MSSP admins' call: the file is written mode 600) | `docker compose ... run --rm -v "$DF_HOME/out:/out" manager --config /config/manager.toml research export --client acme --since 2026-12-01 --format csv --out /out/research.csv` |
 | `verify DESTINATION SENSOR EVENT_UUID` | Check that an event arrived at an Elasticsearch destination. Prints "Found at destination", or "Search did not find this event" and exits 2 | `dfctl verify siem acme-hq-web1 EVENT_UUID` |
 
 ## MCP bridge
@@ -118,6 +126,16 @@ These are the commands the Compose services run. You do not normally run them by
 | `mcp-stdio --url URL --token-file FILE` | Bridge MCP over stdio to a manager's `/mcp` endpoint. A client of the manager: it needs no `--config` and runs on the machine of the AI client | `deceptionfield mcp-stdio --url https://df.example.com --token-file ~/.config/deceptionfield/token` |
 
 See [API and MCP](API-and-MCP).
+
+## Custom detections
+
+| Command | Purpose |
+|---|---|
+| `detections validate DIR` | Check every `*.yaml` detection in `DIR`; exits non-zero with each mistake and its line. Needs no database and no `--config`: run it in CI |
+| `detections sync DIR [--prune]` | Load the detections in `DIR` as file-managed (read-only in the console); `--prune` removes file-managed ones no longer in `DIR` |
+| `detections export DIR` | Write every detection to `DIR` as YAML |
+
+See [Detections and Playbooks](Detections-and-Playbooks).
 
 ## Legacy and maintenance
 
@@ -143,8 +161,10 @@ The agent is its own binary, `deceptionfield-agent`, on each endpoint.
 | Command | Purpose |
 |---|---|
 | `deceptionfield-agent enroll --manager URL --token TOKEN [--dir DIR] [--bind ADDR] [--force]` | Enrol with the manager. Prefer `DF_ENROLL_TOKEN` in the environment to `--token` |
-| `deceptionfield-agent run [--dir DIR]` | Run the agent |
+| `deceptionfield-agent run [--dir DIR]` | Run the agent. It updates itself from its manager unless updates are off; see [Deploying Agents and Sensors](Deploying-Agents-and-Sensors#automatic-updates) |
 | `deceptionfield-agent version` | Print the version |
+| `deceptionfield-agent capture check` | Print the packet capture backend this host offers, as JSON; exit 1 when none is available. See [Packet Capture](Packet-Capture) |
+| `deceptionfield-agent decoys [--bind ADDR]` | Serve protocol decoys from plans read on standard input. The Docker sensor runs this from its image; you do not run it by hand |
 | `deceptionfield-agent service install [--dir DIR]` | Windows: register or update the `DeceptionfieldAgent` service |
 | `deceptionfield-agent service start` / `stop` / `uninstall` | Windows: start, stop or remove the service |
 

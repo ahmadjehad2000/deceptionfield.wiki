@@ -1,6 +1,6 @@
 # Troubleshooting
 
-This page lists symptoms with their cause and fix, built from the failure reasons and states the product reports: installer messages, sign-in and setup, agents and sensors, decoys, canary tokens, cloud connectors, deliveries, reports and AI summaries.
+This page lists symptoms with their cause and fix, built from the failure reasons and states the product reports: installer messages, sign-in and setup, agents and sensors, decoys, canary tokens and reachability, cloud connectors, deliveries, reports and AI summaries. It ends with the [known issues in 0.2.4rc1](#known-issues-in-024rc1).
 
 Reasons shown by the product are fixed sentences. Search this page for the exact text.
 
@@ -13,6 +13,10 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `Cannot talk to the Docker daemon: ...` | The daemon is stopped, or your user may not use it | Start Docker, or add your user to the `docker` group |
 | `curl is required to check the manager and download files.` | `curl` is missing | Install curl |
 | `Port 19720 is already in use: free it or set DF_MANAGER_PORT to another port.` (or `DF_SENSOR_PORT`) | Something else listens on the port | Free it, or set the variable before running the installer |
+| `Port 80 is already in use: Caddy needs ports 80 and 443 for automatic HTTPS (or use DF_TUNNEL=1).` (or 443) | `DF_PUBLIC_HOST` asks for Caddy, and another web server holds the port | Free the port, or use a Cloudflare Tunnel or your own proxy |
+| `DF_PUBLIC_HOST must be a DNS name such as df.example.com` | The value is not a host name | Give the DNS name, without `https://` |
+| `DF_TUNNEL=1 needs DF_TUNNEL_TOKEN (the tunnel's token) and DF_PUBLIC_HOST (its public hostname)` | One of the two is missing | Set both |
+| `DF_FETCH must be 0 or 1` (or `DF_PROFILE`, `DF_CAPTURE`, `DF_DEMO`, `DF_PUBLIC_CONSOLE`, `DF_TUNNEL`) | An option has a value the installer does not know | Use one of the values the message names |
 | `Could not check $DF_HOME (docker exited N, for example the image ... could not be pulled)` | On a resumed install, the probe container failed to start, for example because the image named by `DF_IMAGE` and `DF_VERSION` is not available. Nothing was changed | Fix Docker or the image, then run the installer again with the same variables |
 | `Could not pull ghcr.io/...: check the version and your network; nothing was changed.` | The host cannot reach `ghcr.io`, or `DF_VERSION` names a release that does not exist | Check the network and the version on the [releases page](https://github.com/ahmadjehad2000/deceptionfield/releases). With an image you built, pass `DF_IMAGE=deceptionfield DF_VERSION=dev` |
 | `NOT VERIFIED: cosign is not installed, so the signature of ... was not checked.` | cosign is not on the path. The install goes on | Install cosign and run the installer again, or verify by hand as in the repository's `docs/install.md` |
@@ -23,6 +27,8 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `deceptionfield: install did not finish. ...` | A step failed | Look at the logs it names, then run the installer again: it resumes and does not redo finished steps |
 | `deceptionfield is already installed in ...` | A finished install exists there. The installer never changes it | Nothing to do. To start over, remove the install; see [Operations Runbook](Operations-Runbook) |
 | `Resuming an unfinished install in ...` | An earlier run stopped partway | Informational |
+| `the demo was not added (see above); the install itself is complete.` | `DF_DEMO=1`, and the demo was refused, for example because the database already holds clients | The install works. Add the demo later only on an empty install |
+| An option such as `DF_PUBLIC_HOST` had no effect | It was set before `curl`, not before `sh`: `VAR=x curl ... \| sh` gives the variable to `curl` only | Put it before `sh`: `curl -fsSL .../install.sh \| DF_PUBLIC_HOST=df.example.com sh` |
 
 ## Setup and sign-in
 
@@ -31,10 +37,18 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `Setup code is not valid` | The code is wrong, was used, is older than 24 hours, or was replaced by a newer one. Every refused code gives the same message | Issue a new code with `setup-code` |
 | `setup-code` refuses | An organization administrator already exists, or setup is complete | Sign in as that administrator. If nobody can, grant the role on the host with `grant USER --org-role mssp_admin` |
 | The installer printed no code | It was run on a finished install | Use the `setup-code` command it printed |
-| After signing in you see an older overview, not the console | Signing in at `/login/` directly lands on `/home/` | Open `/app/` |
+| An old bookmark (`/overview/`, `/fleet/...`, `/deployments/...`) opens a console page | The older server-rendered pages are gone; their addresses redirect to **Operations** in the console | Update the bookmark. Scripts that read those HTML pages must use `/api/v1/operations/` |
+| After the password you are sent to **Add a second factor** | Every local account needs an authenticator app or a passkey, and this one has none yet. After an upgrade from 0.2.3 that is every account | Add one. Nothing else opens until you do |
+| `The authenticator app code does not match` in the setup wizard | The code from the app is not the one expected: the QR code was scanned from another attempt, or the phone's clock is wrong | Scan the QR code shown now and check the phone's time. Nothing is created until the code matches |
+| A passkey cannot be added, or is not offered | The browser allows passkeys only on HTTPS or `localhost`, and a passkey works only at the host name it was made at | Open the console at its HTTPS name, or use an authenticator app |
+| Codes are refused and the second step is locked for 15 minutes | Ten wrong codes in a row. A right password does not lift the lock | Wait 15 minutes, or have an MSSP admin reset your factors |
+| You lost your phone or key | Your only factor is gone | Sign in with a recovery code, or ask an MSSP admin for **Reset second factor** in **Settings, Sign-in**. For the last administrator, on the host: `mfa-reset USERNAME` (see [Command-Line Reference](Command-Line-Reference)) |
+| **Make new recovery codes** shows no codes, and the old ones stop working | A known issue in 0.2.4rc1 | See [Known issues](#known-issues-in-024rc1) |
+| The API answers 401 with `mfa_required` | A browser session gave its password but not its second factor | Finish the second step. API tokens are not affected |
 | "an administrator must finish setup" | Setup is unfinished and you are not an administrator | An organization administrator completes the wizard at `/app/setup` |
 | The console shows 404s for new assets after a rebuild | The manager indexes built assets once at start | Restart the manager |
-| Requests fail once the manager is behind a proxy | The public host name is not in `hosts`, or cookies are not marked secure | Add the host to `hosts`, set `secure_cookies = true`, restart the manager |
+| Requests fail once the manager is behind a proxy | The public host name is not an allowed host name, or cookies are not marked secure | Add the name under **Settings, Reachability, Allowed host names** and turn on **Secure cookies**. If `manager.toml` sets them (shown locked), change them there and restart the manager |
+| A setting is shown locked, with "Set in manager.toml" | The file (or an environment variable such as `DF_CANARY_DNS_ZONE`) sets it, and the file wins | Change it in the file and restart, or remove it from the file to manage it in the console. A table in the file, such as `[destination_profiles]`, locks the whole section |
 | `Username is not available` | The name is in use (in any letter case), listed for organization sign-in, or reserved | Choose another. The code or invitation stays usable |
 | `Invitation is not valid` | The token is unknown, used or expired; the client is archived; or the inviter is no longer an admin of the client | Send a new invitation |
 | Adding a second client is refused | The organization is in single mode | Switch to MSSP mode: `deceptionfield org mode mssp` on the host, or `PATCH /api/v1/org` |
@@ -49,7 +63,7 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `Enrolment token rejected` (403) | The token is unknown, used, exhausted, revoked or expired, or the client is archived. The answer is the same for all | Issue a new token |
 | `Enrolment outside contract` (422) | A malformed request, or a plan the manager cannot build for an agent. The token is left unused | Check the client's plan; retry |
 | `deceptionfield-agent install: Enrolment failed (exit 1).` or `... enrolment failed; the existing install, if any, is unchanged` | An RMM script's token was exhausted, expired or revoked. The agent's own reason is on an earlier line | Generate a new script or token |
-| The RMM job is marked failed with `Disable-ScheduledTask : The system cannot find the file specified` (and `Stop-ScheduledTask`) on stderr, although the agent installed | The script came from a manager older than 0.2.3. On a host with no scheduled task from an earlier agent, its `*-ScheduledTask` calls wrote errors that most RMMs treat as failure | Upgrade the manager to 0.2.3 and generate the script again. Hosts already done are fine: `Get-Service DeceptionfieldAgent` shows the service |
+| The RMM job is marked failed with `Disable-ScheduledTask : The system cannot find the file specified` (and `Stop-ScheduledTask`) on stderr, although the agent installed | The script came from a manager older than 0.2.3. On a host with no scheduled task from an earlier agent, its `*-ScheduledTask` calls wrote errors that most RMMs treat as failure | Upgrade the manager to 0.2.3 or later and generate the script again. Hosts already done are fine: `Get-Service DeceptionfieldAgent` shows the service |
 | The RMM script prints one line and exits 1 under 32-bit PowerShell | The script was piped to PowerShell, so it has no file to run again in 64-bit PowerShell | Run it from a file |
 | The agent is enrolled but the decoys are never reached on Windows | Windows Defender Firewall blocks inbound connections to the new listener | Allow inbound TCP on the decoy ports (18721 for the default plan) for `deceptionfield-agent.exe` |
 | The agent stops serving and retries every 60 seconds | The manager answered 403: the credential was revoked, or the client is archived | Intended after a revoke. Otherwise enrol again |
@@ -58,7 +72,11 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | The trip test stays at waiting | No observation has arrived since the test started: the try path was not requested on port 18721 of the right host, a firewall blocks it, or the agent cannot reach the manager | Request the shown path again; check the firewall and the manager URL |
 | Events are dropped and reported as loss | The spool reached 20000 events during a long manager outage, or the manager refuses events because a retention quota is full | Restore the manager; raise the quota or run retention |
 | A sensor shows `stale` or `silent` | Its last report is older than 30 seconds, or older than 15 minutes | Check the host, the agent service and its route to the manager |
-| A remote Docker sensor cannot connect | It connects to `public_url`, or to the address the kit was requested on. On a loopback install the kit uses `--network host`, which works only on the manager host | Set `public_url` to an address the sensor host can reach, restart the manager, generate the kit again |
+| A remote Docker sensor cannot connect | It connects to the public address, or to the address the kit was requested on. On a loopback install the kit uses `--network host`, which works only on the manager host | Set **Settings, Reachability, Public address** to an address the sensor host can reach, then generate the kit again |
+| An agent's Status tab shows `update-rolled-back` | The agent took an automatic update, the new binary did not sync within 5 minutes or 3 starts, and the agent put its previous binary back. That version is not offered to it again | Read **Last update** on the Status tab for the reason. Replace the binary by hand once the cause is fixed |
+| Agents stay on 0.2.3 after the upgrade | Only agents of 0.2.4 and later update themselves | Replace 0.2.3 agents by hand once; see [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#agents) |
+| Agents do not update | **Settings, Agents, Update agents automatically** is off, the client's Agents section has updates paused, or the agent is a development build | Turn it on, or resume the client |
+| An agent page lists problems (low disk, clock skew, backlog, capture failing) | The agent reports its health with every sync | Act on the problem named. See [Packet Capture](Packet-Capture#agent-health) |
 
 ## Decoys and decoy files
 
@@ -68,15 +86,19 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `name in use` | A file with the decoy's name exists and the agent did not place it. The agent never overwrites it | Rename or remove that file |
 | Open watcher unavailable: `fanotify not permitted (needs root)` | The Linux agent runs without root | Run it as root. Drift detection works either way |
 | Open watcher unavailable: `audit policy disabled` | On Windows the File System audit subcategory, which the agent enables for file auditing, is off and cannot be re-enabled (Group Policy) | Allow the subcategory in policy. Change, rename and deletion detection continue either way |
-| No open events from a macOS host | macOS has no open detection yet. Every platform detects changes, renames and deletions | See [Roadmap](Roadmap) |
+| Open watcher unavailable: `needs Full Disk Access for the agent` | macOS lets `eslogger` run only for a process with Full Disk Access | Grant it to `/usr/local/bin/deceptionfield-agent` in System Settings, Privacy & Security, or push a PPPC profile from your MDM |
+| Open watcher unavailable: `needs macOS 13 or later (eslogger)` | Open detection on macOS uses Apple's `eslogger`, from macOS 13 | Upgrade macOS. Drift detection works either way |
 | No open events from a Windows host | The agent is older than 0.2.2, runs without SYSTEM or administrator rights, or the audit policy is off (see the row above). The opener may also be an allowlisted Microsoft scanner | Replace the agent with the current binary and run it as the service; check that the decoy's open watcher reports `watching` |
 | Decoy `unknown` | Its sensor is not `healthy`, so the last report is not trusted | Fix the sensor |
 | Decoy `drifted`, `absent`, `restoring` | The file was changed or removed on the host. This also raises a `decoy-drift` finding | Treat the incident; the agent restores the file |
 | Decoy `failed` | A listener gave a reason, or a file could not be placed. The reason is shown | Act on the reason |
+| An SMB or Remote Desktop decoy on Windows reports `Bind or TLS setup failed` | Windows itself holds port 445 and usually 3389 | Put those decoys on a Linux agent or a host that does not use those services, or choose another port |
+| A protocol decoy shows as not supported, or never appears on a host | The agent is older than 0.2.4 and is sent only the decoys it says it serves; or the port is below 1024, which goes only to an agent that can bind it (root on Linux; any agent on Windows and macOS). The Docker sensor binds ports from 1024 only | Update the agent, run it as root, or choose a port from 1024 |
+| A decoy host is never claimed | The agent does not run as root (Linux, macOS) or as an administrator (Windows), or another device answered for the address | Run it with those rights; keep decoy addresses outside your DHCP pool |
 | A plan edit does not reach agents | A plan edited after placement is not pushed to agents that already have placements | By design |
 | The Windows Security log fills | The agent's drift check adds about 2,880 events per decoy per day | Size the Security log accordingly |
 
-## Canary tokens and AI-agent lures
+## Canary tokens, reachability and AI-agent lures
 
 | Symptom | Cause | Fix |
 |---|---|---|
@@ -85,12 +107,16 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `canary-dns` exits at once | No zone is set. It stops after at most 5 restarts | Set `DF_CANARY_DNS_ZONE` |
 | A DNS token never records a hit | The zone is not delegated, UDP port 53 does not reach `canary-dns`, or the responder could not load the token list yet | Check with `dig +trace`; check `DF_CANARY_DNS_PUBLISH` and the firewall; read the `canary-dns` log |
 | A new DNS token misses its first lookups | The token list reloads every 10 seconds | Wait 10 seconds after creating one |
-| A URL token's link points at `127.0.0.1` or an internal name | Neither `DF_CANARY_BASE_URL` nor `public_url` is set, so the address the console was opened on is used | Set one of them |
-| A hit's source is your proxy's address | The source is the address that connected to the manager. `X-Forwarded-For` is kept as evidence | Read the forwarded address in the hit's evidence |
+| A URL token's link points at `127.0.0.1` or an internal name | Neither a canary link base nor a public address is set, so the address the console was opened on is used | Set **Public address** (or **Canary link base**) in **Settings, Reachability** |
+| A hit's source is your proxy's address, also behind the bundled Caddy or Cloudflare Tunnel | A known issue in 0.2.4rc1: **Trusted proxies** has no effect | See [Known issues](#known-issues-in-024rc1). The forwarded address is in the hit's evidence |
+| The reachability self-test fails | The check that failed says what to fix: no public address, a name with no public address, an invalid or expiring certificate, a closed or unforwarded port, or a DNS zone that is not delegated | Fix what it names and run it again. A token-path failure on a home or office network may be hairpin NAT: try a URL token from a phone off Wi-Fi |
+| Caddy gets no certificate | Let's Encrypt checks the name over port 80 before it issues one | Point the name's A or AAAA record at the host and open ports 80 and 443 to it |
 | Several hits show as one with "+N folded" | Hits within 60 seconds of the first fold into it | By design |
 | A hit says "link preview by <service>" | Someone pasted the link into that chat or mail service | The token was still read or shared |
 | Hits are missing under load | The recorder's queue of 1000 was full, the hit was over the retention quota, or the process was killed with hits waiting | Read the manager log for the warning; raise the quota |
-| The decoy agent card answers 404 | Neither `DF_CANARY_BASE_URL` nor `public_url` is set | Set one of them |
+| The decoy agent card answers 404 | Neither a canary link base nor a public address is set | Set one in **Settings, Reachability** |
+| Email tokens receive nothing | `DF_CANARY_DNS_ZONE` is unset, the zone has no MX record for this host, or the `email` profile (`canary-smtp`) is not running | Set the zone, add the MX record, add `email` to `COMPOSE_PROFILES` and publish port 25 with `DF_CANARY_SMTP_PUBLISH` |
+| A web app trap reports nothing | The application cannot reach the manager at its public address | Check that the public address answers from the application's host |
 | `decoy-file` is refused (422) | The token is disabled, is a hidden paragraph or an agent card, the plan is full or already has the item, or no base URL is set | Fix the cause |
 
 ## Cloud connectors
@@ -98,6 +124,7 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | State or reason | Cause | Fix |
 |---|---|---|
 | Stays at Not polled yet (`new`) | No `cloud-worker` is running | `docker compose --profile cloud up -d cloud-worker` |
+| A connector cannot be added in **Settings, Cloud connectors** | `manager.toml` has `[cloud.*]` blocks, which lock the section | Add it to the file and restart the cloud worker, or move the blocks to the console |
 | `Config invalid` | The block does not validate; its `client` or `type` changed under the same name; or an AWS block has `url` and more than one region | Read the cloud worker's log, which names the field. Give a changed connector a new name |
 | `Credentials unreadable` | The credential file is missing, empty or not a key | Write the file with owner uid 10001 and mode 0600 |
 | `Destination address refused` | The provider address resolves to an address the outbound guard refuses | Check `url`; set `allow_private` or `allow_http` only if that is truly intended |
@@ -106,7 +133,7 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `Request rejected` | The provider refused the request itself | Check the block's fields |
 | `Provider answer malformed` | The answer was not in the provider's documented shape | Read the cloud worker's log |
 | `Poll time spent` | The poll ran past its 20 seconds without progress | Reduce the AWS region list |
-| `disabled` | Removed from the configuration, switched off with `enabled = false`, or its client is archived | |
+| `disabled` | Removed, switched off with `enabled = false`, or its client is archived | |
 | A finding is late | CloudTrail delivers events typically 5 to 15 minutes after the call; Entra writes sign-ins a few minutes late | Wait |
 | A GCP use raises nothing | Data Access audit logs are off for that service, so a refused call leaves no entry | Turn them on |
 | An AD honey account raises nothing | The forwarder is not installed on that domain controller, the audit policies are off, or the forwarder's posts are refused (signature, or a clock more than 300 seconds off) | Check the scheduled task `Deceptionfield AD Forwarder`, the audit policy and the clock |
@@ -115,7 +142,8 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 
 | State or reason | Cause | Fix |
 |---|---|---|
-| No profile is listed when adding a destination | The host configuration approves none for that scope or client | A host administrator adds a `[destination_profiles.NAME]` table and restarts the manager and the worker |
+| No profile is listed when adding a destination | No profile serves that scope or client | An MSSP admin adds one in **Settings, Destinations**, or a host administrator adds a `[destination_profiles.NAME]` table to `manager.toml` and restarts the manager and the worker |
+| Destinations saved earlier stay `delayed` after the destination profiles were saved again | A known issue in 0.2.4rc1 | See [Known issues](#known-issues-in-024rc1) |
 | A save is refused (422) | The options do not validate for the type, or name an endpoint, a secret or a file | Use only the type's options |
 | A save is refused (409) | The name is used in another scope, or someone else saved the destination first | Choose another name, or reload and edit again |
 | `Destination address refused` | The outbound guard refused the address: a private or loopback address without `allow_private`, an `http://` URL without `allow_http`, or an address that is never allowed | Fix the profile; replay |
@@ -125,14 +153,16 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | A PSA ticket is marked failed | A 4xx answer to the search or the create | Fix the profile or options; replay the delivery |
 | A ticket note appears twice | The worker stopped after adding the note and before marking the delivery done | Expected: notes are delivered at least once. Creating, closing and reopening happen once |
 | Email is rejected | The server does not offer STARTTLS, which is required | Use a server with STARTTLS |
-| Chat, email and paging messages have no link | `public_url` is not set | Set it and restart the manager and the worker |
+| Chat, email and paging messages have no link | No public address is set | Set **Settings, Reachability, Public address** |
+| No health notice arrived when a sensor went silent | **Health notices go to** is `off`, the state lasted less than the hold (5 minutes by default), or the destination is not a chat, email or webhook one. A health notice is sent once and not retried | Check **Settings, Health and backups**. PagerDuty, Opsgenie, syslog, Splunk and the PSAs get no health notices |
 | Delivery state `failing` | A delivery was rejected in the last 24 hours, or the last test failed | Open the delivery log, fix, replay, send a test |
 | Delivery state `backlog` | The oldest waiting delivery is over 5 minutes old. A replayed old notice shows this at once | Check that the worker runs and the destination answers |
 | Delivery state `idle` | Nothing was ever sent to it for this client | Check routing and the filter |
 | Nothing arrives at an organization destination for one client | The client's routing for that type is Client destinations only or none, or the destination's filter excludes the severity, event or client | Change routing or the filter |
 | **Send test** says the test is queued | The worker did not answer within about 30 seconds | Reload; check that the worker runs |
 | A test paged someone | A PagerDuty or Opsgenie test creates a real alert | Expected; it is resolved straight after |
-| A changed profile has no effect | A destination keeps the profile's values from its last save | Restart the manager and the worker, then save the destination again |
+| A changed profile has no effect | A destination keeps the profile's values from its last save | Save the destination again. For a profile in `manager.toml`, restart the manager and the worker first |
+| `Destination certificate not trusted` | The destination's certificate does not chain to a public authority, or to the profile's `ca_file` | Give the profile the right CA certificate; the delivery goes out on its next retry |
 | Elasticsearch rejects records after an upgrade | A strict mapping does not allow the `ocsf` key | Allow it, then replay |
 
 ## Reports and usage
@@ -143,7 +173,9 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `Month not finished` | The month had not ended | Request a finished month |
 | A request is refused | The month has not ended, or ended before the client was added | |
 | A report stays Queued | The worker is stopped. For an opted-in client, no `ai-worker` runs: the worker renders it without the narrative after 10 minutes | Start the worker |
-| Names print as `?` | The built-in font draws Latin-1 only | Set `report_font` to a TrueType file and restart the worker |
+| Names print as `?` | The built-in font draws Latin-1 only | Upload a TrueType font in **Settings, Reports** |
+| A scheduled report was not emailed | **Settings, Reports, Email reports through** names no enabled organization email destination, the client lists no recipients, or the report was requested or regenerated by hand (those are not emailed) | Name the destination and list the recipients under the client's **Reports, Email** |
+| A report email failed, for example `SMTP recipients refused` | The mail server refused it. A failed send is not retried | Fix the recipients or the destination; the report stays downloadable |
 | The usage section reads "No usage was measured" | The month has no usage row: metering had not started | |
 | A month stays Provisional / `complete` is false | Not every day of the month is closed, or it is the client's first month | |
 | No usage at all | Only the long-running worker meters. `worker --once` does not | Run the `worker` service |
@@ -154,8 +186,8 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | Reason or symptom | Cause | Fix |
 |---|---|---|
 | A summary stays `queued` | No `ai-worker` is running | `docker compose --profile ai up -d ai-worker` |
-| No provider can be chosen | `manager.toml` has no valid `[ai.<name>]` table. An unknown field makes a profile unavailable; the worker log names it | Fix the profile; restart the manager, the worker and the `ai-worker` |
-| `No AI provider is set` | The organization has not picked a provider | Pick one at `/app/settings/ai` |
+| No provider can be chosen | No valid AI provider profile exists. An unknown field makes a profile unavailable; the worker log names it | Add one in **Settings, AI, AI providers**. For a profile in `manager.toml`, fix it there and restart the manager, the worker and the `ai-worker` |
+| `No AI provider is set` | The organization has not picked a provider | Pick one in **Settings, AI, Provider in use** |
 | `AI is not enabled for this client` | The client's opt-in is off | Turn on AI summaries on the client page |
 | `Provider is not configured` | The chosen profile is missing or invalid, or its key file is missing or empty | Fix the profile or the key file |
 | `AI budget reached` | The client used its calls for the UTC day (`ai_daily_calls`, default 200) | Wait for the next UTC day, or raise the setting |
@@ -166,6 +198,7 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `Provider declined to answer` | The provider returned a refusal instead of an answer | Retry by hand |
 | `Summary failed` | Another failure; the `ai-worker` log has it | Read the log |
 | A summary shows as out of date (`stale`) | The incident gained a finding or changed state | Refresh it |
+| Decoys never answer with the model | No self-hosted provider is set (a hosted one is never used for this), the decoy's sensor does not use research capture, the client opted out, or the daily budget (500 by default) is spent. On a Compose install the manager probably cannot reach the provider at all | The client page's **Decoy replies** says why not. See [Known issues](#known-issues-in-024rc1) |
 
 ## API and MCP
 
@@ -180,6 +213,20 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | An MCP client cannot connect | It does not negotiate a protocol revision the server speaks | Use a client that negotiates revision `2025-11-25` or `2025-06-18` through `initialize` |
 | A tool answers `Not allowed` or is missing from `tools/list` | The token's user has no role that may use it | Use an account with the role |
 
+## Known issues in 0.2.4rc1
+
+These bugs are confirmed in 0.2.4rc1. Each will be fixed in a later release.
+
+| Issue | What happens | Workaround |
+|---|---|---|
+| Token hits behind a proxy are credited to the proxy | Behind the bundled Caddy, a Cloudflare Tunnel or your own proxy, a token hit's source is the proxy's address. The manager's web server (Waitress) drops `X-Forwarded-For`, so **Trusted proxies** (`trusted_proxies`) has no effect | None in the product. If source addresses matter, expose the canary routes directly instead of through a proxy |
+| Trusted proxies is locked on a Compose install | **Settings, Reachability, Trusted proxies** shows as set by the host and cannot be changed: `deploy/compose.yaml` sets `DF_TRUSTED_PROXIES` (to the bundled Caddy and tunnel), which pins the key. It would have no effect anyway (see the row above) | None needed until the row above is fixed |
+| Decoy replies probably cannot reach the provider on a Compose install | The manager calls the self-hosted model itself, and in `deploy/compose.yaml` the manager is only on internal networks (`database`, `wire`, `public`), with no route to the provider. This is inferred from the Compose file, not tested at runtime | None yet. Decoys fall back to their scripted replies, so nothing breaks; they only answer less convincingly |
+| Destination profiles accept host file paths | A destination profile saved in **Settings, Destinations** accepts a path on the host in its `*_file` fields. Only MSSP admins can save profiles | Type secrets into profiles, never paths. Keep the number of MSSP admin accounts small |
+| Saving the destination profiles again breaks earlier destinations | After the destination-profiles section is saved again with its secrets retyped, destinations saved before stay `delayed` | Save each destination again afterwards. Once they deliver, replay the notices that queued in the meantime |
+| New recovery codes are not shown | **Make new recovery codes** in **Your account** does not show the new codes, and the old ones stop working | None in the console. An MSSP admin can reset the person's factors (**Settings, Sign-in, Reset second factor**); their next sign-in sets a new factor and new codes |
+| A client with a 50-character identifier cannot get a site | A client whose slug is 50 characters long cannot be given a site | Keep client slugs shorter than about 40 characters. A slug is fixed once the client is created |
+
 ## Still stuck
 
 Read the service's log (see [Operations Runbook](Operations-Runbook)). To report a bug, open an issue in the repository. For a vulnerability, see [Security Model](Security-Model).
@@ -189,4 +236,5 @@ Read the service's log (see [Operations Runbook](Operations-Runbook)). To report
 - [Operations Runbook](Operations-Runbook)
 - [Notifications and Integrations](Notifications-and-Integrations)
 - [Cloud and Identity Tripwires](Cloud-and-Identity-Tripwires)
-- Repository docs: [install.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/install.md), [agent.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/agent.md), [notifications.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/notifications.md), [cloud-tripwires.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/cloud-tripwires.md)
+- [Settings, Sign-in and Maintenance](Settings-Sign-in-and-Maintenance)
+- Repository docs: [install.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/install.md), [agent.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/agent.md), [notifications.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/notifications.md), [cloud-tripwires.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/cloud-tripwires.md), [reachability.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/reachability.md), [sign-in.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/sign-in.md)

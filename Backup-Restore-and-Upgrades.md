@@ -2,6 +2,23 @@
 
 This page covers what to back up, the backup and restore procedures, updating an install to a new release, and the notes for each upgrade.
 
+## Scheduled backups
+
+Since 0.2.4 the `backup` service writes one archive a day to `$DF_HOME/backups`: `df-YYYYMMDDTHHMMSSZ.tar.gz`, holding the database (`pg_dump -Fc`) and `manager/` with its secrets, mode 0600, and `status.json` with the last result. Anyone with an archive can read everything the install holds: copy them off the host, encrypted.
+
+- **Settings, Health and backups** sets how many to keep (14 by default) and the hour in UTC (02:00 by default), shows the last backup and its error, and has **Back up now** (taken within a minute).
+- From the host: `docker compose run --rm backup now` takes one, `docker compose logs backup` shows what it did.
+
+### Restore a scheduled backup
+
+1. Stop everything but the database: `docker compose stop manager worker sensor ingress enrich-worker fetch-worker intel-worker ai-worker cloud-worker caddy tunnel` (the services you do not run are skipped).
+2. Wait two minutes: the restore refuses while a service has reported in that time or holds a connection.
+3. `docker compose run --rm backup restore df-20300101T020000Z.tar.gz`. The database is replaced by the backup's. The backup's `manager/` is unpacked in `backups/restore-.../manager`.
+4. On the same host nothing else is needed. On a new host, install first, then copy that `manager/` over `$DF_HOME/manager` as root (it belongs to uid 10001) before starting.
+5. `docker compose up -d`, then run `migrate` if the backup is from an older version.
+
+Test a restore before you need it, on another host. For replicas and recovery points see [High availability](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/high-availability.md) and [Backups](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/backups.md). The manual steps below still work, for a one-off copy or an install without the service.
+
 ## What to back up
 
 Two things, together:
@@ -10,6 +27,8 @@ Two things, together:
 |---|---|---|
 | The PostgreSQL database | The `database` volume of the `postgres` service | All state: organization, clients, users, sensors, observations, findings, incidents, deliveries, tokens, reports, usage, the audit log |
 | The state directories | `$DF_HOME/manager`, `$DF_HOME/sensor`, `$DF_HOME/out` | `manager.toml`, the manager's signing secret, the database password, every secret file, the sensor key and the sensor's spool |
+
+`$DF_HOME/enrich` needs no backup: the enrich worker downloads it again. `$DF_HOME/captures` holds opt-in packet captures, encrypted under the signing secret and kept 14 days, and `$DF_HOME/samples` the payloads the fetch worker kept; back them up only if you need them to survive a restore. Settings made in the console are in the database; their secrets are encrypted under the signing secret, so keep the two together.
 
 Back up the signing secret (`secret_file`) with the database, and restore the spool, the sensor key and the manager key together.
 
@@ -30,7 +49,7 @@ IMAGE=$(. "$DF_HOME/.env" && echo "$DF_IMAGE:$DF_VERSION")   # the image this in
 docker compose --project-directory "$DF_HOME" stop ingress sensor worker
 ```
 
-Stop `ai-worker`, `cloud-worker`, `intel-worker` and `canary-dns` as well if they run.
+Stop `enrich-worker`, `fetch-worker`, `ai-worker`, `cloud-worker`, `intel-worker`, `canary-dns` and `canary-smtp` as well if they run.
 
 **2. Dump the database.**
 
@@ -87,7 +106,7 @@ Read the release's entry in the [changelog](https://github.com/ahmadjehad2000/de
 ### With the published image
 
 1. Take a backup (above).
-2. Set `DF_VERSION` in `$DF_HOME/.env` to the new release, for example `DF_VERSION=0.2.3`.
+2. Set `DF_VERSION` in `$DF_HOME/.env` to the new release's image tag, for example `DF_VERSION=0.2.4-rc.1`.
 3. Pull the image, run `migrate`, and recreate the services:
 
    ```sh
@@ -107,7 +126,7 @@ Read the release's entry in the [changelog](https://github.com/ahmadjehad2000/de
 
    ```sh
    git fetch --tags
-   git checkout v0.2.3
+   git checkout v0.2.4-rc.1
    docker build -t deceptionfield:dev .
    ```
 
@@ -124,9 +143,40 @@ Running the installer again does not update anything: it never changes a finishe
 
 ### Agents
 
-Agents are updated separately: stop the agent, replace the binary, start it. The agent keeps its state and its enrolment. On Windows: `Stop-Service DeceptionfieldAgent`, replace `deceptionfield-agent.exe` in its folder (`%ProgramFiles%\Deceptionfield` by default), `Start-Service DeceptionfieldAgent`.
+From 0.2.4 on, agents update themselves to the version their manager bundles: an agent fetches the new binary, checks its SHA-256 against the manager's list, swaps it in and restarts, and puts its previous binary back if the new one does not sync within 5 minutes or 3 starts. It is on by default; turn it off for everyone in **Settings, Agents, Update agents automatically**, or pause it for one client in that client's **Agents** section. To hold agents at their version through a manager upgrade, turn it off before you upgrade.
+
+Agents older than 0.2.4 are updated by hand once: stop the agent, replace the binary, start it. The agent keeps its state and its enrolment. On Windows: `Stop-Service DeceptionfieldAgent`, replace `deceptionfield-agent.exe` in its folder (`%ProgramFiles%\Deceptionfield` by default), `Start-Service DeceptionfieldAgent`.
+
+The Docker sensor is updated with its image, not this way.
 
 ## Notes for each upgrade
+
+### 0.2.3 to 0.2.4rc1
+
+0.2.4rc1 is a release candidate: image tag `0.2.4-rc.1`, Git tag `v0.2.4-rc.1`, package version `0.2.4rc1`. Read the release's [CHANGELOG](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md#upgrading-from-023) and the [known issues](Troubleshooting#known-issues-in-024rc1) first. Then:
+
+1. **Decide on research capture first.** After the upgrade every deployment captures for research (user names, passwords encrypted, commands, sessions, kept 30 days) unless you say otherwise. To keep 0.2.3's behaviour, add `[capture]` with `default = "standard"` to `manager/manager.toml` before restarting, or switch single deployments to Standard on the client page afterwards. If you run decoys for clients, check this against your contracts and data-processing terms.
+2. **Every account sets a second factor at its next sign-in**, the administrator included: have an authenticator app or a passkey ready. A locked-out administrator is reset on the host with `mfa-reset USERNAME`.
+3. **Hold agents if you need to.** Agents of 0.2.4 update themselves. To keep them at their version, turn off **Settings, Agents, Update agents automatically** right after the upgrade, before you replace any agent, or pin it beforehand with `[agents] auto_update = false` in `manager.toml`.
+4. Back up, set `DF_VERSION=0.2.4-rc.1` in `.env`, then `docker compose pull`, run `migrate` (migrations 0035 to 0053) and `docker compose up -d`, as above.
+5. **New folders.** In `$DF_HOME`, create them and hand them to the container user, then take the release's `deploy/compose.yaml`, `backup.sh` and `cowrie-persona.sh` into `$DF_HOME`:
+
+   ```sh
+   mkdir -p enrich captures backups && sudo chown 10001:10001 enrich captures backups
+   docker compose up -d
+   ```
+
+   This starts the `enrich-worker` and the `backup` service. Source profiles appear a few minutes after the `enrich-worker` starts; to keep enrichment off, set `[enrich] enabled = false`. Reverse DNS needs the `fetch` profile.
+6. **Give Cowrie its own identity** (if you run the SSH decoy): `sh cowrie-persona.sh cowrie.env` in `$DF_HOME`, then `docker compose up -d cowrie`. Until then Cowrie answers with its stock host name and versions.
+7. **Payload fetching stays off on an upgraded host.** To turn it on: create `samples/` for uid 10001 (`sudo chown 10001:10001 samples`), turn on **Settings, Payload fetching, Fetch payloads** (or `[fetch] enabled = true`), add `fetch` to `COMPOSE_PROFILES` in `.env`, then `docker compose up -d`.
+8. **Replace 0.2.3 agents by hand once** to get protocol decoys, decoy hosts, the poison watch, health, packet capture and automatic updates. Enrolled agents keep running and keep their decoys until then.
+9. **Make tokens reachable.** Take the release's `caddy/` folder for Caddy, or set up a Cloudflare Tunnel, and run the self-test in **Settings, Reachability**; see [Operations Runbook](Operations-Runbook#make-the-manager-reachable). Update `ingress.conf` from the release if you want the loopback SSH decoy port (19722).
+10. **Old bookmarks** of the server-rendered pages redirect into the console. Scripts that read those HTML pages must use `/api/v1/operations/` instead.
+11. **Email tokens** need `DF_CANARY_DNS_ZONE`, an MX record and `email` in `COMPOSE_PROFILES`. The web app trap needs the manager reachable from the application at its public address.
+12. **Packet capture stays off** on every agent until an MSSP admin turns it on. Run the setup script from the agent's **Setup** tab first.
+13. Each sensor's decoys claim new versions and names at their next sync. A client's own monitoring of the decoys may notice this once.
+
+Settings you kept in `manager.toml` keep working and are shown locked in the console. To manage one in the console, remove it from the file and restart.
 
 ### 0.2.2 to 0.2.3
 
@@ -150,4 +200,4 @@ Earlier releases are not supported and have no upgrade path in the current docum
 - [Operations Runbook](Operations-Runbook)
 - [Configuration Reference](Configuration-Reference)
 - [Roadmap](Roadmap)
-- Repository docs: [configuration.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/configuration.md), [install.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/install.md), [CHANGELOG.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md)
+- Repository docs: [backups.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/backups.md), [configuration.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/configuration.md), [install.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/install.md), [high-availability.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/high-availability.md), [CHANGELOG.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md)

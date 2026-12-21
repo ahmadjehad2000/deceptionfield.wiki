@@ -1,6 +1,6 @@
 # Notifications and Integrations
 
-This page covers how incidents leave the manager: destination types, the split between host profiles and console options, per-client routing, PSA tickets, SIEM output and OCSF, delivery states and replay, and testing a destination.
+This page covers how incidents leave the manager: destination types, the split between profiles and options, per-client routing, PSA tickets, SIEM output and OCSF, delivery states and replay, testing a destination, health notices and emailed reports. The pull-only feeds (blocklists, MISP, Suricata, metrics) are on [Sharing, Replay and Campaigns](Sharing-Replay-and-Campaigns).
 
 ## Notices and records
 
@@ -18,11 +18,11 @@ Nothing is sent by the request that raised or moved the incident. The notice is 
 | Scope | Carries | Edited in | Types |
 |---|---|---|---|
 | Install-wide `[destinations]` in `manager.toml` | Records, every client | The configuration file | `elastic`, `ndjson`, `splunk_hec`, `syslog` |
-| Site | Records of that site | The older manager's Destinations page | `elastic`, `ndjson`, `splunk_hec`, `syslog` |
+| Site | Records of that site | The console: **Operations, Site destinations** | `elastic`, `ndjson`, `splunk_hec`, `syslog`, `sentinel` |
 | Organization (`org`) | Notices of every client | The console at `/app/destinations`, or the API | Every notice type below |
 | Client | Notices of that client | The console at `/app/clients/SLUG/destinations`, or the API | Every notice type below |
 
-**Warning:** destinations under `[destinations]` in the configuration file are install-wide. They receive every client's observation records, whatever the mode. Use them only for a destination that is meant to see all clients, such as your own SIEM. In MSSP mode the manager's Destinations page offers only profiles that carry a `sites` restriction.
+**Warning:** destinations under `[destinations]` in the configuration file are install-wide. They receive every client's observation records, whatever the mode. Use them only for a destination that is meant to see all clients, such as your own SIEM. They are shown read-only on **Settings, Destinations**. In MSSP mode a site destination can use only profiles that carry a `sites` restriction.
 
 Who edits what:
 
@@ -33,16 +33,18 @@ Who edits what:
 
 Notice destination names are one namespace across the organization scope and every client scope.
 
-## Host profiles and console options
+## Profiles and options
 
-A destination is built from two parts, owned by two different people.
+A destination is built from two parts, usually owned by two different people.
 
 | Part | Where | Who | Holds |
 |---|---|---|---|
-| **Profile** | `[destination_profiles.NAME]` in `manager.toml` | Whoever administers the host | The endpoint and the paths of the secret files |
+| **Profile** | **Settings, Destinations** in the console, or `[destination_profiles.NAME]` in `manager.toml` | MSSP admins, or whoever administers the host | The endpoint and its secrets (typed in, stored encrypted; or the paths of secret files in `manager.toml`) |
 | **Options** | The console or the API | Organization or client administrators | The filter and the type's own fields |
 
-People choose a profile by name and never see or change what it holds. Options can never set an endpoint, a secret or a file path; a save that tries is refused. If no profile is listed when you add a destination, a host administrator has to approve one first: see [Operations Runbook](Operations-Runbook) and [Configuration Reference](Configuration-Reference).
+People choose a profile by name and never see or change what it holds. Options can never set an endpoint, a secret or a file path; a save that tries is refused. If no profile is listed when you add a destination, an MSSP admin has to add one first: see [Operations Runbook](Operations-Runbook#add-a-destination-profile) and [Configuration Reference](Configuration-Reference). A `[destination_profiles]` table in `manager.toml` locks the profiles in the console.
+
+**Known issues in 0.2.4rc1.** A profile saved in the console accepts a host file path in its `*_file` fields: type secrets in, never paths. And after the profiles are saved again with their secrets retyped, destinations saved earlier stay `delayed` until each is saved again. See [Troubleshooting](Troubleshooting#known-issues-in-024rc1).
 
 A destination keeps the profile's values as they were when it was last saved, so save it again to take up a changed endpoint. Removing a profile does not stop a destination that uses it; disable the destination.
 
@@ -56,13 +58,16 @@ A destination keeps the profile's values as they were when it was last saved, so
 | `email` | One plain-text message per notice, subject `[DF-INC-<uid>] <severity> <event>`, with the notice as JSON at the end. STARTTLS is required: without it nothing is sent and the notice is rejected |
 | `pagerduty` | One alert per incident, keyed `df-<uid>`: `opened`, `raised` and `reopened` trigger it, `acknowledged` acknowledges it, `resolved` resolves it |
 | `opsgenie` | One alert per incident with alias `df-<uid>`: created, acknowledged and closed the same way |
-| `syslog` | One CEF line per notice or record in an RFC 5424 message, over TCP, TLS or UDP |
+| `syslog` | One CEF line per notice or record in an RFC 5424 message, over TCP, TLS or UDP. Over TCP and TLS, `framing` is `octet-counting` (the default) or `newline`, for a Splunk TCP input or a Wazuh manager |
 | `splunk_hec` | One HEC request per batch; each event's `fields.df_id` is its id, the same on every retry |
 | `connectwise`, `autotask`, `halopsa` | One ticket per incident (see PSA tickets) |
+| `sentinel` | Notices and records as rows of a Log Analytics custom table, through the Azure Monitor Logs Ingestion API |
 | `elastic` | Records only, through the bulk API |
 | `ndjson` | Records only, appended to a local file |
 
-For SMS, point a `webhook` destination at an SMS gateway or an automation that sends the text. Native SMS and Microsoft Sentinel destinations are on the [Roadmap](Roadmap).
+For SMS, point a `webhook` destination at an SMS gateway or an automation that sends the text. A native SMS destination is on the [Roadmap](Roadmap). Setting up Microsoft Sentinel: [Sharing, Replay and Campaigns](Sharing-Replay-and-Campaigns#microsoft-sentinel).
+
+**Private certificate authorities.** A self-hosted Splunk, Elasticsearch, webhook receiver, syslog receiver or mail server often has a certificate from your own authority: give the profile that authority's certificate as `ca_file`. The destination's certificate must then chain to it, and its name must still match. A certificate that fails the check holds the delivery as `delayed` with `Destination certificate not trusted`, and nothing is sent.
 
 ## Add a destination
 
@@ -152,7 +157,7 @@ Each request is a `POST` of the notice as JSON with three headers:
 
 Verify the signature over the bytes as received, before parsing them, and refuse a timestamp more than 5 minutes from your clock. Answer 2xx once the notice is stored. Keep the `X-DF-Delivery` values you have handled and ignore a repeat. The repository's notifications document has a reference verifier.
 
-The notice body has `schema` (`deceptionfield.notice/1`), `id`, `event`, `sequence`, `incident`, `snapshot` (the incident as it was when the event happened) and `ocsf`. `incident.url` is absolute only when `public_url` is set in `manager.toml`; without it chat, email and paging messages leave the link out.
+The notice body has `schema` (`deceptionfield.notice/1`), `id`, `event`, `sequence`, `incident`, `snapshot` (the incident as it was when the event happened) and `ocsf`. `incident.url` is absolute only when a public address is set (**Settings, Reachability**, or `public_url`); without it chat, email and paging messages leave the link out.
 
 ## Delivery states, order and retries
 
@@ -188,6 +193,14 @@ Open a destination's name to see its delivery log (`/app/destinations/ID`): each
 | PagerDuty, Opsgenie | **A real alert**, resolved or closed straight after. It can page whoever is on call |
 | A PSA | One authenticated read; no ticket is created |
 
+## Health notices
+
+When a sensor goes silent, a decoy stops serving or a destination fails for longer than the hold (5 minutes by default), the worker sends one notice, and another when it recovers. They go to chat, email and webhook destinations: the organization's by default, the client's too, or none (**Settings, Health and backups, Health notices go to**). A health notice has the shape of an incident notice, with the reference `HEALTH`. It is sent once, outside the delivery queue. PagerDuty, Opsgenie, syslog, Splunk and the PSAs get none. See [Monitoring and Client Portal](Monitoring-and-Client-Portal#health-history-and-health-notices).
+
+## Emailed reports
+
+Scheduled monthly reports go as a PDF through the organization email destination named in **Settings, Reports**, to the recipients each client lists. See [Reports and Usage](Reports-and-Usage#email).
+
 ## Outbound rules
 
 Before every send the worker resolves the destination's host and checks each address.
@@ -196,7 +209,7 @@ Before every send the worker resolves the destination's host and checks each add
 - Loopback, RFC 1918, CGNAT and IPv6 unique-local addresses are refused unless the profile sets `allow_private = true`.
 - `http://` URLs are refused unless the profile sets `allow_http = true`.
 
-A refused send is `rejected` with `Destination address refused`. HTTP requests follow no redirects (a 3xx answer is a rejection) and time out after 10 seconds. See [Security Model](Security-Model).
+A refused send is `rejected` with `Destination address refused`. HTTP requests ignore proxy environment variables, follow no redirects (a 3xx answer is a rejection) and time out after 10 seconds. See [Security Model](Security-Model).
 
 ## See also
 

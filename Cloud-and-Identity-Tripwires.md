@@ -7,7 +7,7 @@ This page covers honey credentials and honey accounts: an AWS access key, an Azu
 A tripwire has two parts, set up separately:
 
 - **A token**, created in the Canary tokens section of the client page (groups **Cloud** and **Identity**) or with the API. It names the honey credential by its `match` and holds what to plant.
-- **A way for hits to arrive.** For AWS, Azure, GCP and Entra that is a **connector**: a `[cloud.<name>]` block in the manager configuration holding read-only credentials for one client's provider account, polled once a minute by the `cloud-worker` service. For Active Directory it is a **forwarder** on each domain controller that posts signed events to the manager.
+- **A way for hits to arrive.** For AWS, Azure, GCP and Entra that is a **connector**: read-only credentials for one client's provider account, added by an MSSP admin in **Settings, Cloud connectors** (or as a `[cloud.<name>]` block in `manager.toml`), polled once a minute by the `cloud-worker` service. For Active Directory it is a **forwarder** on each domain controller that posts signed events to the manager.
 
 | Kind | `match` | Hits arrive through | Rule |
 |---|---|---|---|
@@ -27,7 +27,7 @@ A token stores the honey credential's secret (the AWS secret access key, an appl
 
 **It must open nothing.** The principal behind it has no permissions, no roles, no group memberships. Never give a token a credential that can do anything.
 
-The connector's own credentials are the opposite case. They are read from the files the configuration names at each poll, sent only to the provider, and never stored in the database, logged, audited or returned by the API.
+The connector's own credentials are the opposite case. Typed into the console they are stored encrypted and never shown again; in `manager.toml` they are files, read at each poll. Either way they are sent only to the provider, and never stored in clear, logged, audited or returned by the API.
 
 ## AWS access key
 
@@ -148,7 +148,7 @@ Confirm a forwarder end to end by requesting a ticket for the honey account's se
 
 ## Connectors and the cloud-worker
 
-Connectors are configured on the manager host, not in the console; see [Configuration Reference](Configuration-Reference) for the fields. They are polled by their own service so that a slow provider never delays alert delivery. Start it once the first block is in the configuration:
+An MSSP admin adds connectors in **Settings, Cloud connectors**, from a form for each type; or the host administrator writes `[cloud.<name>]` blocks in `manager.toml`, which then lock that section in the console. The examples on this page use the file form; the fields are the same in the console, where a `*_file` field takes the credential itself. See [Configuration Reference](Configuration-Reference) for the fields. Connectors are polled by their own service so that a slow provider never delays alert delivery. Start it once the first connector exists:
 
 ```sh
 docker compose --project-directory "$DF_HOME" --profile cloud up -d cloud-worker

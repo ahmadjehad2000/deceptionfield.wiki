@@ -4,7 +4,7 @@ This page covers what you plant: the decoy plan, network decoys and file decoys 
 
 ## The decoy plan
 
-Each client has a decoy plan: the set of decoys its sensors and agents serve. The onboarding wizard's Plan step suggests one from a template for the client's industry, grouped as restricted and public.
+Each client has a decoy plan: the set of decoys its sensors and agents serve. The onboarding wizard's first step (**Profile and plan**) suggests one from a template for the client's industry, grouped as restricted and public, once the profile is saved.
 
 - Until a plan is saved, the plan is the template for the industry. Template text reads like an internal document and holds no real data or working secrets.
 - A plan has 1 to 20 items with unique ids, and at most 100,000 characters as JSON.
@@ -41,6 +41,8 @@ A sensor or an agent serves the plan's network items over HTTP on port 18721 by 
 
 - The agent answers `GET` and `HEAD` only (405 otherwise, with no event) and also serves TCP banners. Each listener allows at most 256 concurrent connections.
 - The Docker sensor's listeners support `http`, `https`, `tcp` and `ssh`. SSH is relayed to the optional Cowrie decoy in its own isolated network; see [Operations Runbook](Operations-Runbook).
+- Both also serve the 29 protocol decoys (SMB, Remote Desktop, LDAP, SQL Server, databases, the Kubernetes and Docker APIs, mail, printers, medical systems, fake AI model servers and more). An agent running as root or administrator can claim decoy hosts on Linux, macOS and Windows, and every agent can watch for name poisoners: see [Lateral Movement and Research](Lateral-Movement-and-Research).
+- A `tcp` or `http` listener on an agent can be a tarpit (`tarpit: true`), which holds scanners instead of answering.
 
 What raises a finding:
 
@@ -51,11 +53,11 @@ What raises a finding:
 
 A request for a public item is recorded as an observation and raises no finding.
 
-Advanced placements (several listeners, expiry, exceptions) are authored as a workspace YAML file on the host and applied with `validate`, `plan` and `apply`; see [Command-Line Reference](Command-Line-Reference).
+Advanced placements (several listeners, protocol decoys, expiry, exceptions) are written as YAML: in the console under **Operations, Deployments** (preview, then apply), or as a workspace file on the host applied with `validate`, `plan` and `apply`; see [Command-Line Reference](Command-Line-Reference).
 
 ## File decoys
 
-An agent in endpoint mode places the plan's decoy files on the host. It reports changes, renames and deletions on every platform (`decoy-drift`, critical), and opens on Linux (`restricted-file-opened`, high). Locations, per-OS capabilities and what the agent changes on Windows are in [Deploying Agents and Sensors](Deploying-Agents-and-Sensors).
+An agent in endpoint mode places the plan's decoy files on the host. It reports changes, renames and deletions on every platform (`decoy-drift`, critical), and opens on Linux, Windows and macOS 13 or later (`restricted-file-opened`, high). It can also plant [breadcrumbs](Lateral-Movement-and-Research#breadcrumbs) that lead to a protocol decoy. Locations, per-OS capabilities and what the agent changes on Windows are in [Deploying Agents and Sensors](Deploying-Agents-and-Sensors).
 
 A file event carries the actor: the local user, process and pid, as far as the OS reports them. It never contains file contents.
 
@@ -72,7 +74,7 @@ Create, copy, disable and re-enable tokens in the **Canary tokens** section of t
 - a label of up to 80 characters saying where you will plant it,
 - for a URL token, the answer: a one pixel image or Not found.
 
-The new token's link or hostname is shown in a box to copy. The kind list has four groups: **Links** (URL and DNS), **Cloud** and **Identity** (see [Cloud and Identity Tripwires](Cloud-and-Identity-Tripwires)) and **AI agents** (see [AI-Agent Tripwires](AI-Agent-Tripwires)).
+The new token's link or hostname is shown in a box to copy. The kind list has seven groups: **Links** (URL, DNS and an email address), **Documents and files** (Word, Excel and PDF documents, a QR code, a cloned-site script, a Windows folder and a sensitive command), **Infrastructure** (a kubeconfig with its own decoy Kubernetes API, a WireGuard profile, a MySQL dump), **Web apps** (a web app trap; see [Lateral Movement and Research](Lateral-Movement-and-Research)), **Cloud** and **Identity** (see [Cloud and Identity Tripwires](Cloud-and-Identity-Tripwires)) and **AI agents** (see [AI-Agent Tripwires](AI-Agent-Tripwires)). A file token's row has a **Download** button for its file; [canary tokens](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/canaries.md#file-tokens) lists what each does and the rule it raises.
 
 The table lists each token's label, kind, site, state (`active` or `disabled`), hits and last hit, and its five newest hits. Disable and Enable act on one row at a time. A disabled token records nothing.
 
@@ -82,7 +84,7 @@ Write labels you are content for the site's viewers to read: the label appears o
 
 A URL token is `<base>/c/<ident>`, served by the manager itself. Anything may follow the ident (`<base>/c/<ident>/q3-payroll.pdf`), so the link can look like a document.
 
-The base is, in order: `DF_CANARY_BASE_URL` if set, else `public_url` from the manager configuration, else the address the console was opened on. Set `DF_CANARY_BASE_URL` to give tokens a less obvious host name that reaches the same manager through your proxy, and list that host name in `hosts`.
+The base is, in order: the canary link base (**Settings, Reachability**, or `DF_CANARY_BASE_URL`) if set, else the public address, else the address the console was opened on. Set a canary link base to give tokens a less obvious host name that reaches the same manager, and add that host name to the allowed host names. The token must be reachable from where you plant it: run the [reachability self-test](Settings-Sign-in-and-Maintenance#reachable-tokens).
 
 | Behaviour | Detail |
 |---|---|
@@ -108,7 +110,7 @@ DNS tokens need a zone delegated to `canary-dns`. Until `DF_CANARY_DNS_ZONE` is 
 
 What a hit never records: cookies, the `Authorization` header, query parameter values, the referer's query, fragment or user name and password, and any other header. Values in a query string can carry secrets from whoever triggered the token, so only the names are kept.
 
-**The source address.** For a URL hit it is the address that connected to the manager. Behind a reverse proxy or load balancer that is the proxy's address; `X-Forwarded-For` is kept as evidence and never used as the source, because a client can set it to anything. For a DNS hit the source is always a resolver, not the person who looked the name up, and the finding says so.
+**The source address.** For a URL hit it is the address that connected to the manager. Behind a reverse proxy or load balancer, the bundled Caddy and Cloudflare Tunnel included, that is the proxy's address in 0.2.4rc1: the **Trusted proxies** setting is meant to credit the caller instead, but has no effect yet ([Known issues](Troubleshooting#known-issues-in-024rc1)). `X-Forwarded-For` is kept as evidence; it can be forged. For a DNS hit the source is always a resolver, not the person who looked the name up, and the finding says so.
 
 ### Folding
 
@@ -140,4 +142,5 @@ Every decoy and token feeds the same pipeline: an observation, a finding under a
 - [Cloud and Identity Tripwires](Cloud-and-Identity-Tripwires)
 - [AI-Agent Tripwires](AI-Agent-Tripwires)
 - [Incidents and Response](Incidents-and-Response)
-- Repository docs: [canaries.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/canaries.md), [agent.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/agent.md), [api.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/api.md)
+- [Lateral Movement and Research](Lateral-Movement-and-Research)
+- Repository docs: [canaries.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/canaries.md), [web-deception.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/web-deception.md), [agent.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/agent.md), [api.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/api.md)

@@ -1,18 +1,21 @@
 # Deploying Agents and Sensors
 
-This page covers how decoys get onto a client's network and endpoints: the Go agent and the Docker sensor, enrolment tokens, installing per operating system, deploying through an RMM, decoy files on endpoints, and revoking and retiring.
+This page covers how decoys get onto a client's network and endpoints: the Go agent and the Docker sensor, enrolment tokens, installing per operating system, deploying through an RMM, decoy files on endpoints, agent health and automatic updates, and revoking and retiring.
 
 ## Agent or Docker sensor
 
 | | Agent (`deceptionfield-agent`) | Docker sensor |
 |---|---|---|
 | What it is | One static Go binary for Windows, Linux and macOS | The Python sensor, run as a container |
-| Network decoys | HTTP documents and TCP banners | HTTP, HTTPS and TCP, plus SSH relayed to the optional Cowrie decoy |
-| Decoy files on the host | Yes (endpoint mode) | No |
+| Network decoys | HTTP documents, TCP banners and the 29 protocol decoys, on any port it can bind | HTTP, HTTPS and TCP, the protocol decoys (through the agent's engine in its image) on ports from 1024, plus SSH relayed to the optional Cowrie decoy |
+| Decoy hosts | Yes, as root (Linux, macOS) or administrator (Windows) | No |
+| The poison watch (name poisoning detection) | Yes, every agent | No |
+| Breadcrumbs and decoy files on the host | Yes (endpoint mode) | No |
+| Tarpits, packet capture, automatic updates | Yes | No |
 | How it joins | An enrolment token, redeemed once per machine | A deployment kit with `sensor.toml` and `sensor.key` |
 | Where it is listed | The client page's Agents table, with version, OS, mode and capabilities | The client page's Sensors list |
 
-The agent is the recommended choice in the onboarding wizard. The Docker sensor is the only way to serve SSH decoys. An enrolled agent counts as a live sensor.
+The agent is the recommended choice in the onboarding wizard. The Docker sensor is the only way to serve SSH decoys (Cowrie). An enrolled agent counts as a live sensor. Protocol decoys, decoy hosts and the poison watch are on [Lateral Movement and Research](Lateral-Movement-and-Research).
 
 If the manager has no agent binaries, the Agent choice says so and the Docker sensor stays available. The binaries and their `SHA256SUMS` are in the agent directory of the image, which the Docker build produces.
 
@@ -36,7 +39,7 @@ Client admins and organization administrators issue tokens: in the onboarding wi
 
 ## Install one machine from the console
 
-In the Kit step choose **Agent**, then **Generate install command**. The console issues a single token and shows one command per OS in tabs.
+In the onboarding wizard's Kit step (or later from the client page) choose **Agent**, then **Generate install command**. The console issues a single token and shows one command per OS in tabs.
 
 | OS | Command | Supervisor | Run as |
 |---|---|---|---|
@@ -56,7 +59,8 @@ Notes:
 - On Linux and macOS the token is never in a process command line.
 - On Windows prefer the script: the one-liner is visible to process auditing. If long URLs would push the one-liner past cmd.exe's 8191-character line limit, the Windows tab shows the script alone and says why.
 - Going Back and then forward in the wizard issues a new token; the earlier one stays unused until it expires or is revoked.
-- The agent enrols against `public_url` from the manager configuration, or the address of the request. Use an `https://` manager URL: over plain `http://` the enrolment token and the sensor credential cross the network in clear text.
+- The agent enrols against the public address (**Settings, Reachability**), or the address of the request. Use an `https://` manager URL: over plain `http://` the enrolment token and the sensor credential cross the network in clear text.
+- On macOS, grant the agent Full Disk Access for open detection (see below); the install command reminds you.
 - Windows Defender Firewall blocks inbound connections to a new listener by default. Allow inbound TCP on the decoy ports (18721 for the default plan) for `deceptionfield-agent.exe`, or the decoys are never reached.
 
 Enrolment creates a sensor named after the host (lowercased, non-alphanumerics become `-`, at most 50 characters, a numeric suffix on collision) and applies the client's saved plan, which includes an HTTP listener on port 18721.
@@ -92,7 +96,7 @@ A Windows host enrolled by an earlier agent build that ran from the scheduled ta
 | macOS | `/Library/Application Support/Deceptionfield/agent` |
 | Windows | `%ProgramData%\Deceptionfield\Agent` |
 
-It holds `agent.json`, `credential`, `desired.json` (the cached plan), `spool/` and, for the Windows service, `agent.log`. On Linux and macOS the directory is mode 0700 and the files 0600. On Windows it has a protected ACL granting `SYSTEM` and `BUILTIN\Administrators` only. The agent never logs the token, the credential or request bytes.
+It holds `agent.json`, `credential`, `desired.json` (the cached plan), `spool/`, `update.json` after an automatic update, and, for the Windows service, `agent.log`. On Linux and macOS the directory is mode 0700 and the files 0600. On Windows it has a protected ACL granting `SYSTEM` and `BUILTIN\Administrators` only. The agent never logs the token, the credential or request bytes.
 
 ## Deploy with an RMM
 
@@ -130,13 +134,13 @@ In the Kit step choose **Docker sensor**. The console generates a deployment kit
 
 - The kit creates the site `<client>-<site>` if the client does not have it, and enrols the sensor `<client>-<site>-net` with one HTTP listener on port 18721.
 - The key is returned only once. Generating another kit (`replace`) issues a new key; the old key stops working at once.
-- The sensor connects to `public_url`, or else to the address the request was made on. A remote sensor must be able to reach it. On a default (loopback) install the kit's command runs the sensor with `--network host`, which works only on Linux and only on the manager host.
+- The sensor connects to the public address, or else to the address the request was made on. A remote sensor must be able to reach it. On a default (loopback) install the kit's command runs the sensor with `--network host`, which works only on Linux and only on the manager host.
 
 ## Endpoint mode and decoy files
 
-Besides network listeners, the agent places decoy files on the host. It detects changes, renames and deletions on every platform, and opens on Linux.
+Besides network listeners, the agent places decoy files on the host. It detects changes, renames and deletions on every platform, and opens on Linux, Windows and macOS. It can also plant [breadcrumbs](Lateral-Movement-and-Research#breadcrumbs): credential files and edits in users' profiles that lead to a protocol decoy.
 
-A decoy file is a plan item with a file name, a location and text. Add one in the Plan step with **Add decoy file**. A plan holds at most 20 items.
+A decoy file is a plan item with a file name, a location and text. Add one in the plan (the onboarding wizard's **Profile and plan** step) with **Add decoy file**. A plan holds at most 20 items.
 
 | Location | Linux | macOS | Windows |
 |---|---|---|---|
@@ -152,7 +156,7 @@ What it detects:
 
 | Event | Rule | How |
 |---|---|---|
-| A decoy placed for a restricted audience was opened (Linux and Windows) | `restricted-file-opened` | A watcher reports the open with the actor (user, process, pid). The first open is reported; further opens within a minute are summarised |
+| A decoy placed for a restricted audience was opened (Linux, Windows and macOS) | `restricted-file-opened` | A watcher reports the open with the actor (user, process, pid). The first open is reported; further opens within a minute are summarised |
 | A decoy was modified, renamed or deleted | `decoy-drift` | Every 30 seconds the agent compares each decoy with what it placed, and restores it |
 
 | Capability | Linux | Windows | macOS |
@@ -160,8 +164,11 @@ What it detects:
 | `file-decoy` (place, drift check, restore) | yes | yes | yes |
 | `file-read-linux` (open detection with fanotify) | needs root | n/a | n/a |
 | `file-read-windows` (open detection from the Security log, event 4663) | n/a | needs SYSTEM or Administrator | n/a |
+| `file-read-macos` (open detection with Apple's `eslogger`) | n/a | n/a | macOS 13 or later, root and Full Disk Access |
 
-Open detection runs on Linux and, from agent 0.2.2, on Windows. macOS hosts place decoys, detect drift and restore the file; macOS open detection is on the [Roadmap](Roadmap). Without the privilege, or when the host cannot be watched, the agent still places decoys and detects drift, and reports the open watcher as unavailable with a reason, such as `fanotify not permitted (needs root)` on Linux or `audit policy disabled` on Windows. The capability is advertised only while open detection works.
+Open detection runs on Linux, on Windows from agent 0.2.2, and on macOS from agent 0.2.4. On macOS the agent runs `eslogger` and reports each open of a decoy with the process, its pid and user. macOS lets it run only with Full Disk Access: grant it to `/usr/local/bin/deceptionfield-agent` in System Settings, Privacy & Security, or push a PPPC profile from your MDM. A decoy reached through another path (a symlink, a hard link) is not matched on macOS.
+
+Without the privilege, or when the host cannot be watched, the agent still places decoys and detects drift, and reports the open watcher as unavailable with a reason, such as `fanotify not permitted (needs root)` on Linux, `audit policy disabled` on Windows, or `needs Full Disk Access for the agent` on macOS. The capability is advertised only while open detection works.
 
 A Windows agent older than 0.2.2 reports no opens: replace its binary with the current one (stop the service, replace `deceptionfield-agent.exe`, start it; the state is kept).
 
@@ -175,6 +182,28 @@ A Windows agent older than 0.2.2 reports no opens: replace its binary with the c
 - The cached plan is served at start and through manager outages.
 - The spool holds 20000 events. Beyond that, new events are dropped and reported as loss.
 - A 403 on sync (the credential was revoked) makes it stop all listeners, delete the cached plan and retry every 60 seconds.
+- With each sync it also sends its health: uptime, memory, free disk, clock, addresses and capture backend.
+
+## The agent page and its health
+
+Open an agent from the Agents table on a client's page (`/app/clients/SLUG/agents/NAME`):
+
+- **Status** (refreshes every 15 seconds): its problems, failing first (a decoy not serving, low disk, clock skew, a backlog, capture failing, an update rolled back), when it last reported, its OS, version, uptime, memory, free space, clock, events waiting or lost, its addresses, each decoy it serves, packet capture, **Last update**, and a 7-day health strip with the changes.
+- **Settings**: its capture level, and packet capture (MSSP admin).
+- **Setup**: the packet capture setup script for its OS.
+
+The Agents table shows a problem count beside each agent. See [Packet Capture](Packet-Capture).
+
+## Automatic updates
+
+From 0.2.4 on, an agent older than the one its manager bundles updates itself:
+
+1. It downloads the binary from the manager's `/agent/download/` (or the download mirror in **Settings, Agents**) and checks its SHA-256 against the manager's list.
+2. It runs the new binary with `version` and refuses it unless it prints the offered version.
+3. It keeps its running binary as `<binary>.previous`, moves the new one into place and restarts.
+4. If the new binary does not sync within 5 minutes and 3 starts, it puts the previous one back and reports `rolled-back`; that version is not offered to it again, and its Status tab shows `update-rolled-back`.
+
+Updates are on by default. **Settings, Agents, Update agents automatically** turns them off for every client (`[agents] auto_update = false` pins it), and the client's **Agents** section pauses them for that client. A development build neither offers nor takes an update. The Docker sensor is updated with its image.
 
 ## Revoking and retiring
 
@@ -188,7 +217,7 @@ A Windows agent older than 0.2.2 reports no opens: replace its binary with the c
 
 A retired sensor shows as Retired on the monitoring page and has no decoys.
 
-To upgrade an agent: stop it, replace the binary, start it. State in the directory is kept.
+Agents of 0.2.4 and later update themselves (above). To upgrade an older agent: stop it, replace the binary, start it. State in the directory is kept.
 
 ## See also
 

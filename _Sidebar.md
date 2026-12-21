@@ -1,15 +1,21 @@
-**[Home](Home)**
+**[Home](Home)** · [New in 0.2.4rc1](Home#new-in-024rc1)
 
 **Administrator guide**
 
 - [Getting Started](Getting-Started)
 - [Organization, Clients and Sites](Organization-Clients-and-Sites)
+- [Settings, Sign-in and Maintenance](Settings-Sign-in-and-Maintenance)
 - [Deploying Agents and Sensors](Deploying-Agents-and-Sensors)
 - [Decoys and Canary Tokens](Decoys-and-Canary-Tokens)
+- [Lateral Movement and Research](Lateral-Movement-and-Research)
+- [Packet Capture](Packet-Capture)
 - [Cloud and Identity Tripwires](Cloud-and-Identity-Tripwires)
 - [AI-Agent Tripwires](AI-Agent-Tripwires)
 - [Incidents and Response](Incidents-and-Response)
+- [Investigation and Insights](Investigation-and-Insights)
+- [Detections and Playbooks](Detections-and-Playbooks)
 - [Notifications and Integrations](Notifications-and-Integrations)
+- [Sharing, Replay and Campaigns](Sharing-Replay-and-Campaigns)
 - [Monitoring and Client Portal](Monitoring-and-Client-Portal)
 - [Reports and Usage](Reports-and-Usage)
 - [AI Summaries](AI-Summaries)
@@ -24,4 +30,5 @@
 - [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades)
 - [Security Model](Security-Model)
 - [Troubleshooting](Troubleshooting)
+- [Known issues in 0.2.4rc1](Troubleshooting#known-issues-in-024rc1)
 - [Roadmap](Roadmap)

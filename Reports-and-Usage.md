@@ -12,6 +12,7 @@ The manager makes one PDF report per client and month, under the organization's 
 |---|---|
 | Header | Organization name, client name, month, time generated |
 | Incidents | Total, by severity, by resolution, still open; a table of up to ten, highest severity first, then oldest. Counts incidents the manager created in the month |
+| Activity | Hits on the client's decoys in the month, a chart of hits per day, and the ten busiest sources with their country, network and whether a blocklist lists them. Reports made before 0.2.4 have no such section |
 | Time to acknowledge | Median, 90th percentile, and how many incidents were measured. With none acknowledged it reads "not enough data" |
 | Coverage as of the render date | The coverage score and each surface's state, at the moment of rendering, not at the end of the month |
 | Fleet as of the render date | Sensors and decoys counted by state, at the moment of rendering |
@@ -89,7 +90,16 @@ So at most three reports are rendered per minute, and an installation with many 
 
 Set branding in the setup wizard or with `PATCH /api/v1/org`; see [Organization, Clients and Sites](Organization-Clients-and-Sites).
 
-**Fonts.** By default the report uses the built-in Helvetica, which draws Latin-1 text. For other scripts, the host administrator sets `report_font` in `manager.toml` to a TrueType file. Any character the active font cannot draw is replaced with `?`.
+**Fonts.** By default the report uses the built-in Helvetica, which draws Latin-1 text. For other scripts, an MSSP admin uploads a TrueType font in **Settings, Reports** (or the host sets `report_font` in `manager.toml`). Any character the active font cannot draw is replaced with `?`.
+
+### Email
+
+Scheduled reports can be emailed to the client as a PDF.
+
+1. An MSSP admin names an enabled organization email destination in **Settings, Reports, Email reports through**.
+2. A client admin or an MSSP admin lists up to ten addresses under **Reports, Email** on the client page (audited as `client.report_recipients.set`).
+
+Each scheduled report then goes to those addresses through that destination's server within a minute of being rendered: a short note with the PDF's SHA-256, and the PDF attached as `CLIENT-YYYY-MM.pdf`. Each report is sent once; the list shows when, or why a send failed (for example `SMTP recipients refused`). A failed send is not retried: the report stays downloadable. Reports someone requested or regenerated are not emailed, and a scheduled report not sent within 7 days of rendering is not sent at all.
 
 ### Reports with an AI narrative
 
@@ -107,8 +117,8 @@ This renders a finished month at once and writes the PDF, without an AI narrativ
 
 - **Incidents.** A report counts the incidents stored when it is rendered. Keep retention at a month or longer so that a monthly report covers the whole month.
 - **Coverage and fleet** describe the moment of rendering. A regenerated report shows today's.
-- **Delivery.** The PDF is downloaded from the console.
-- **Scope.** One report per client per month.
+- **Delivery.** The PDF is downloaded from the console, and scheduled reports can be emailed (below).
+- **Scope.** One report per client per month. Reports per site are on the [Roadmap](Roadmap).
 
 ## Usage metering
 

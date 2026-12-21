@@ -1,16 +1,16 @@
 # Monitoring and Client Portal
 
-This page covers how to see which client needs attention and what is wrong there: the dashboard ranking, the health states of sensors, decoys, surfaces and deliveries, the coverage score, and what a client's own people see in the read-only portal.
+This page covers how to see which client needs attention and what is wrong there: the dashboard ranking, the health states of sensors, decoys, surfaces and deliveries, the coverage score, health history and health notices, and what a client's own people see in the read-only portal.
 
 ## How monitoring works
 
-Nothing on these pages is stored. Every value is worked out when you ask, from the sensors' last reports, the canary tokens, the incidents and the delivery queue, and each is one of a fixed set of states.
+Every value is worked out when you ask, from the sensors' last reports, the canary tokens, the incidents and the delivery queue, and each is one of a fixed set of states. So the pages always show the current state.
 
-So health is always live: the pages show the current state, and incidents are what send notices.
+Since 0.2.4 the worker also records each change of state once a minute, for the [health history](#health-history-and-health-notices), and sends a health notice when a bad state lasts.
 
 ## The dashboard
 
-`/app/` is the ranked client overview: a table of the clients you can see, the one that most needs attention first.
+`/app/` opens with [Insights](Investigation-and-Insights#insights): headline figures, findings over time, ATT&CK techniques, the busiest sources, a world map and cross-client campaigns. Under them is the ranked client overview: a table of the clients you can see, the one that most needs attention first.
 
 The order is decided by the server; the console does not re-sort:
 
@@ -27,13 +27,15 @@ The order is decided by the server; the console does not re-sort:
 | Coverage | A percent, or No plan yet |
 | Sensor, decoy and delivery issues | In words, for example `2 silent, 1 stale`, or None |
 
+Above the table, search by name, keep the clients whose worst open severity is at least medium, high or critical, or only those with something to look at. The order stays the server's.
+
 In single mode the page is headed Protected environment and shows the one environment's name, its open incidents and its monitoring view directly.
 
 Organization administrators also get an Add client button and a Show archived clients toggle.
 
 ## The client page
 
-The client page shows the coverage figure and the number of unresolved incidents, a Monitoring link, sites, the five most severe unresolved incidents with an All incidents link, a Destinations and routing link, reports, sensors and agents, cloud connectors, canary tokens, members and invitations, and an Archive control.
+The client page shows the coverage figure and the number of unresolved incidents, a Monitoring link, **Finish setting up** (what the client still lacks), sites, the five most severe unresolved incidents with an All incidents link, a Destinations and routing link, reports (with their email recipients), sensors, agents (with **Update agents automatically** and a link to each agent's page), cloud connectors, canary tokens, **Breadcrumbs**, **What decoys capture**, **Decoy identity**, **Decoy replies**, **Expected sources**, members and invitations, and an Archive control.
 
 ## The client monitoring page
 
@@ -117,6 +119,14 @@ The states are checked in that order, so a destination that is both failing and 
 
 To act on a failing destination, open its delivery log; see [Notifications and Integrations](Notifications-and-Integrations).
 
+## Health history and health notices
+
+Once a minute the worker compares every subject's state with the last one it recorded and writes a row for each change: a sensor (`healthy`, `stale`, `silent`), each decoy listener of a reporting sensor (`ok`, `failed`), its packet capture while on (`ok`, `failed`), and each destination that carries the client's records or notices (`ok`, `backlog`, `failing`, `idle`). Rows are kept 90 days (**Settings, Health and backups, Health history kept**).
+
+An agent's **Status** tab shows a strip per subject over the last 7 days and the list of changes. Over the API: `GET /api/v1/clients/{slug}/health-history`.
+
+**Health notices.** A change to a bad state (`stale`, `silent`, `failed`, `failing`, `backlog`) that is still the latest after **Hold before a health notice** (5 minutes by default) sends one notice; the return to a good state sends a second. A restart or a short blip sends nothing. Notices go to chat, email and webhook destinations: by default the organization's only (**Health notices go to**: `org`), or the client's own as well (`all`), or nowhere (`off`). A health notice has the shape of an incident notice with the reference `HEALTH`. It is sent once, outside the delivery queue. PagerDuty, Opsgenie, syslog, Splunk and the PSAs get no health notices.
+
 ## The client portal
 
 The portal is the `client_viewer` role. It is not a separate product or sign-in: invite a person to a client as a client viewer and they are a portal user. See [Organization, Clients and Sites](Organization-Clients-and-Sites) for invitations.
@@ -128,7 +138,9 @@ A user is a portal user when every grant they hold is `client_viewer`. An organi
 | Area | What they get |
 |---|---|
 | Landing | With one client, `/app/` goes straight to that client's monitoring page. With several, the ranked overview of their own clients, each linking to its monitoring page |
-| Header | Monitoring and Incidents only |
+| Header | Monitoring, Incidents and Sources only |
+| Insights | The same insights as the dashboard, for their own client |
+| Sources | The source view of their own client only. An address their client never saw is 404 |
 | Monitoring | Their client's monitoring page: coverage, sensors, decoys and delivery health |
 | Incidents | The lists and incident pages, without Acknowledge and Resolve |
 | Reports | The monitoring page ends with the client's report list, with Download on ready reports and no other control |
@@ -147,11 +159,11 @@ The client page opens the monitoring page instead; onboarding and the destinatio
 
 **Their own API tokens.** A portal user can create and revoke API tokens for their own account. A token can do no more than its user, so these tokens are read-only too.
 
-The console only hides controls. What keeps a portal user read-only is the API, which refuses every write from a client viewer. The guarantee covers the REST API under `/api/v1`; the older manager screens are governed by site roles, which a portal user does not hold.
+The console only hides controls. What keeps a portal user read-only is the API, which refuses every write from a client viewer. A portal user does not see **Operations**, which needs a role on a site.
 
 ## Reading the figures
 
-- **Health is live.** Each figure is the state at the moment you ask.
+- **Health is live.** Each figure is the state at the moment you ask. The health history records the changes, at most a minute late.
 - **A waiting notice's age is the incident event's time**, not when the notice was queued. A replay of an old notice shows as `backlog` at once.
 - **The thresholds** are 30 seconds and 15 minutes for a sensor's last report, 5 minutes for the oldest waiting delivery, and a 24-hour window for rejections.
 

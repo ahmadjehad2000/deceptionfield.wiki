@@ -10,14 +10,16 @@ The manager serves a versioned REST API under `/api/v1/`. The OpenAPI schema is 
 
 | Form | How | Notes |
 |---|---|---|
-| Session | The browser login | Unsafe methods (POST, PUT, PATCH, DELETE) must carry the CSRF token |
+| Session | The browser login: password and second factor | Unsafe methods (POST, PUT, PATCH, DELETE) must carry the CSRF token. A session that has given its password but not its second factor gets 401 `{"detail": "A second factor is required", "code": "mfa_required"}` on every route |
 | Bearer token | `Authorization: Bearer dft_XXXXXXXX...` | CSRF does not apply |
 
 ### Tokens
 
 - A token is shown once, when created. Only a SHA-256 digest is stored, so a lost token cannot be recovered: revoke it and make another.
 - Expiry is 1 to 365 days, or never (omit `expires_days`).
-- Creating a token (`POST /api/v1/me/tokens`) and revoking one (`DELETE /api/v1/me/tokens/{token_id}`) need a browser session. A token cannot create or delete tokens.
+- Creating a token (`POST /api/v1/me/tokens`) and revoking one (`DELETE /api/v1/me/tokens/{token_id}`) need a browser session, so a full sign-in with the second factor. A token cannot create or delete tokens.
+- API tokens are not affected by the second factor: they are scoped credentials of their own.
+- A **feed token** (made in **Settings, Threat intel, Feed tokens**) reads the pull-only feeds and nothing else.
 - An invalid, revoked or expired Bearer token always gets 401, even if a session cookie is also sent.
 - A token stops working when its user is deactivated or loses every grant.
 - Token issue and revoke are written to the audit log.
@@ -63,19 +65,25 @@ Incident lists are ordered by severity, then last seen. Both can change while yo
 | Group | Routes | Notes |
 |---|---|---|
 | Me | `GET /api/v1/me`, `GET`/`POST /api/v1/me/tokens`, `DELETE /api/v1/me/tokens/{token_id}` | Your roles, the `portal` flag, your tokens |
-| First-run setup | `GET /api/v1/setup`, `POST /api/v1/setup/admin`, `POST /api/v1/setup/complete` | The setup code is the secret; both `POST` routes return 404 once setup is complete |
+| Second factors | `GET /api/v1/me/mfa`, `POST .../mfa/app`, `.../mfa/app/confirm`, `.../mfa/passkey/options`, `.../mfa/passkey`, `DELETE .../mfa/{factor_id}`, `POST .../mfa/recovery-codes`; `GET /api/v1/users`, `POST /api/v1/users/{username}/mfa/reset` | Session only for every change. `users` and the reset are for MSSP admins |
+| First-run setup | `GET /api/v1/setup`, `POST /api/v1/setup/admin/app`, `POST /api/v1/setup/admin`, `POST /api/v1/setup/complete` | The setup code is the secret; `setup/admin` also takes the authenticator code (`mfa_code`). The `POST` routes return 404 once setup is complete |
 | Organization | `GET`/`PATCH /api/v1/org`, `GET /api/v1/branding` | Organization administrator; branding is public |
-| Clients | `GET`/`POST /api/v1/clients`, `GET /api/v1/clients/{slug}`, `.../archive`, `.../unarchive`, `.../sites`, `.../members`, `PUT .../ai` | |
-| Profile and plan | `GET`/`PUT /api/v1/clients/{slug}/profile`, `GET`/`PUT .../plan`, `POST .../plan/recommend` | Saving a plan deploys nothing |
+| Settings | `GET /api/v1/settings`, `PUT`/`DELETE .../settings/keys/{key}`, `PUT`/`DELETE .../settings/sections/{name}`, `GET .../settings/reachability`, `POST .../settings/reachability/test`, `GET .../settings/health`, `POST .../settings/backups/now`, `GET .../settings/diagnostics` | MSSP admin. Secrets are write-only |
+| Clients | `GET`/`POST /api/v1/clients`, `GET /api/v1/clients/{slug}`, `.../checklist`, `.../archive`, `.../unarchive`, `.../sites`, `.../members`, `PUT .../ai`, `GET`/`PUT .../agent-updates`, `GET .../health-history`, `GET`/`PUT .../llm-replies` | `checklist` is **Finish setting up** |
+| Profile and plan | `GET`/`PUT /api/v1/clients/{slug}/profile`, `GET`/`PUT .../plan`, `POST .../plan/recommend`, `POST .../breadcrumbs`, `DELETE .../breadcrumbs/{item_id}` | Saving a plan deploys nothing; a breadcrumb is placed at once |
 | Deployment | `POST /api/v1/clients/{slug}/deployment`, `POST`/`GET .../enrollment-tokens`, `DELETE .../enrollment-tokens/{token_id}`, `GET .../trip-test` | Kits, tokens, the trip test |
-| Canary tokens | `POST`/`GET /api/v1/clients/{slug}/canaries`, `GET .../connectors`, `POST /api/v1/canaries/{token_id}/disable`, `.../enable`, `.../decoy-file`, `GET .../kit` | All token kinds, tripwires included |
+| Canary tokens | `POST`/`GET /api/v1/clients/{slug}/canaries`, `GET .../connectors`, `POST /api/v1/canaries/{token_id}/disable`, `.../enable`, `.../decoy-file`, `GET .../kit`, `GET .../file` | All token kinds, file tokens and tripwires included |
 | Invitations | `POST`/`GET /api/v1/clients/{slug}/invitations`, `DELETE .../invitations/{invitation_id}`, `POST /api/v1/invitations/accept` | |
-| Findings | `GET /api/v1/findings`, `GET /api/v1/findings/{finding_id}` | Read-only; filters `client`, `site`, `disposition`, `severity`, `rule` |
-| Incidents | `GET /api/v1/incidents`, `GET /api/v1/clients/{slug}/incidents`, `GET /api/v1/incidents/{incident_id}`, `POST .../acknowledge`, `POST .../resolve`, `GET .../explanation`, `POST .../summary` | Filters `state` (repeatable) and `severity` |
+| Findings | `GET /api/v1/findings`, `GET /api/v1/findings/{finding_id}`, `.../evidence`, `.../session.cast`, `POST .../reveal-password`, `GET .../captures`; `GET /api/v1/captures/{capture_id}`, `.../transcript`; `GET /api/v1/payloads/{sha256}` | Filters `client`, `site`, `disposition`, `severity`, `rule`. The reveal and the capture and payload downloads are MSSP admin only and audited |
+| Incidents | `GET /api/v1/incidents`, `GET /api/v1/clients/{slug}/incidents`, `GET /api/v1/incidents/{incident_id}`, `POST .../acknowledge`, `.../resolve`, `GET .../assignees`, `POST .../assign`, `.../notes`, `.../expected`, `GET .../explanation`, `POST .../summary`; `GET /api/v1/clients/{slug}/expected-sources`, `DELETE /api/v1/expected-sources/{expected_id}` | Filters `state` (repeatable), `severity` and `assignee` (`me`, `none` or a username) |
+| Sources and insights | `GET /api/v1/sources`, `GET /api/v1/sources/{ip}`, `GET /api/v1/insights`, `GET /api/v1/enrichment`, `GET /api/v1/campaigns` | Scoped to your sites; campaigns are for MSSP roles |
+| Detections and packs | `GET`/`POST /api/v1/detections`, `GET`/`PUT`/`DELETE .../detections/{detection}`, `PUT .../enabled`, `POST .../detections/validate`, `POST .../detections/test`; `GET /api/v1/packs`, `PUT .../packs/{pack}/enablement`, `DELETE .../enablement/{client}`, `GET /api/v1/incidents/{incident_id}/packs`, `PUT .../packs/{pack}/steps/{step}` | `test` is the backtest; nothing is stored |
+| Pull-only feeds | `GET /api/v1/feeds/blocklist/{name}`, `GET /api/v1/feeds/misp/{name}`, `GET /api/v1/feeds/suricata.rules`, `GET /api/v1/feeds/metrics`; `.../feeds/settings/blocklists`, `.../feeds/settings/tokens` | A feed token, or an MSSP admin or analyst. See [Sharing, Replay and Campaigns](Sharing-Replay-and-Campaigns) |
 | Destinations | `GET /api/v1/destination-profiles`, `GET`/`POST /api/v1/destinations`, `POST /api/v1/destinations/{destination_id}/probe`, `GET .../deliveries`, `GET`/`PUT /api/v1/clients/{slug}/routing`, `POST /api/v1/deliveries/{delivery_id}/replay` | A destination's `id` is its latest revision, so it changes with every save |
-| Sensors | `GET /api/v1/sensors`, `GET /api/v1/sensors/{name}`, `POST /api/v1/sensors/{name}/revoke` | |
+| Sensors | `GET /api/v1/sensors`, `GET /api/v1/sensors/{name}`, `.../status`, `POST .../revoke`, `PUT .../capture`, `PUT .../packet-capture`; `GET /api/v1/capture-setup/{os}` | The agent page: health, capture level, packet capture and its setup script |
 | Monitoring | `GET /api/v1/monitoring/overview`, `GET /api/v1/clients/{slug}/monitoring` | Read-only, derived on request |
-| Reports | `GET`/`POST /api/v1/clients/{slug}/reports`, `GET /api/v1/reports/{report_id}`, `GET /api/v1/reports/{report_id}/pdf` | |
+| Operations | `/api/v1/operations/overview`, `.../findings`, `.../observations`, `.../placements`, `.../deployments` (preview, actions, trip-test checks), `.../sensors/{name}/runtime`, `.../enrollment`, `.../fleet`, `.../destinations`, `.../findings/{finding_id}/intelligence` | What the older server-rendered pages did, with the roles they had |
+| Reports | `GET`/`POST /api/v1/clients/{slug}/reports`, `GET`/`PUT .../reports/email`, `GET /api/v1/reports/{report_id}`, `GET /api/v1/reports/{report_id}/pdf` | |
 | Usage | `GET /api/v1/usage`, `GET /api/v1/usage.csv` | Query `from`, `to` (`YYYY-MM`), optional `client` |
 | Audit | `GET /api/v1/audit` | Filters `client`, `action` |
 

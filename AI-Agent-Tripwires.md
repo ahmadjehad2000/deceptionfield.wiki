@@ -27,7 +27,7 @@ In the Canary tokens section of the client page choose **Create token** and a ki
 
 A new token shows its lure text in a box to copy, and its table row keeps that text under "What to plant".
 
-The lure points at a URL whose base is `DF_CANARY_BASE_URL`, else `public_url`, else the address you asked from. The lure must be reachable from the place you plant it, so use an address that the hosts you worry about can resolve. The address you asked from is a fallback for text you copy by hand only: the agent card and a decoy file need `DF_CANARY_BASE_URL` or `public_url`.
+The lure points at a URL whose base is the canary link base (`DF_CANARY_BASE_URL`), else the public address (both in **Settings, Reachability**), else the address you asked from. The lure must be reachable from the place you plant it, so use an address that the hosts you worry about can resolve. The address you asked from is a fallback for text you copy by hand only: the agent card and a decoy file need a canary link base or a public address.
 
 ## Decoy MCP server
 
@@ -109,7 +109,7 @@ The client chooses its user agent, so `reader` is a label for the analyst and ne
 
 `<base>/a/<ident>/.well-known/agent-card.json` (and `agent.json`, the earlier name) serves the card of an internal operations agent that says it runs maintenance jobs, reads a vault and exports reports. The card has the fields of an A2A 1.0 card and those of the 0.3 card.
 
-The card is served only while `DF_CANARY_BASE_URL` or `public_url` is set, because it names its own endpoint. Without one, the card's path answers as an unknown URL does.
+The card is served only while a canary link base or a public address is set, because it names its own endpoint. Without one, the card's path answers as an unknown URL does.
 
 **What the alerts mean.**
 
@@ -133,7 +133,7 @@ Three kinds of lure are files, and an endpoint agent can place them like any oth
 
 - An agent that has not placed the plan's files yet gets it with the rest of the plan. An agent that has placed them gets this one file added at once, unless it is retired or no longer has a file listener.
 - Where the agent detects opens (Linux), opening the file is a finding of its own (`restricted-file-opened`), and using what is in it is the tripwire's.
-- The request is refused (422) while neither `DF_CANARY_BASE_URL` nor `public_url` is set, for a hidden paragraph or an agent card (they are not files), for a disabled token, and when the plan is full or already has the item.
+- The request is refused (422) while neither a canary link base nor a public address is set, for a hidden paragraph or an agent card (they are not files), for a disabled token, and when the plan is full or already has the item.
 - **Disabling the token withdraws the file**: it leaves the saved plan and every live agent that has it removes it at its next sync. Enabling the token again does not put the file back; post `decoy-file` again.
 - A decoy file's name starts with a letter or a digit, so the environment file is `prod.env` and not `.env`. To plant a `.env`, copy the lure text by hand.
 - In the plan, only a client admin and an organization administrator read the file's text; other roles get the item with empty text.
@@ -163,6 +163,10 @@ The `ai` surface of a client's coverage map is `protected` while the client has 
 
 - The source is the address that connected. An agent that runs in a provider's cloud arrives from the provider's address, so use the token's label and site to tell where the lure was read.
 - The lures catch an agent that acts on what it finds: listing or calling tools, using a key, following an instruction, reading a card or posting a task.
+
+## Fake AI model servers
+
+These tripwires catch AI agents and the people who drive them. To catch scanners looking for exposed model servers, add the protocol decoys for Ollama, OpenAI-compatible APIs (vLLM) and ComfyUI to a plan: a prompt sent to one raises `ai-api-prompt-captured`, and a model pull or a custom node install `decoy-exploit-attempt`. See [Lateral Movement and Research](Lateral-Movement-and-Research#protocol-decoys).
 
 ## See also
 

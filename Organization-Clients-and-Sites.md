@@ -12,7 +12,7 @@ Access is organised as **Organization > Client > Site**.
 
 Switch mode in the setup wizard, with `PATCH /api/v1/org`, or on the host with `deceptionfield org mode mssp`. Adding a second client in single mode is refused. The mode cannot change back to `single` while more than one client besides `default` is live.
 
-Client and site slugs are 1 to 50 characters: lowercase letters, digits and hyphens, starting with a letter. A client's slug is fixed once created.
+Client and site slugs are 1 to 50 characters: lowercase letters, digits and hyphens, starting with a letter. A client's slug is fixed once created. In 0.2.4rc1 a client whose slug is 50 characters long cannot get a site: keep client slugs shorter than about 40 characters ([Known issues](Troubleshooting#known-issues-in-024rc1)).
 
 Site names and sensor names are unique across the whole install, not per client. Prefix them with the client slug, such as `acme-hq` and `acme-hq-web1`.
 
@@ -39,9 +39,14 @@ At least one `mssp_admin` must always remain.
 | Task | `mssp_admin` | `mssp_analyst` | `client_admin` | `client_viewer` | Site roles |
 |---|---|---|---|---|---|
 | See clients, sites, findings, incidents | all clients | all clients | own clients | own clients (read-only portal) | own sites |
-| Acknowledge and resolve incidents | yes | yes | yes | no | analyst and operator only |
+| Acknowledge and resolve incidents; assign, add notes, mark a source as expected | yes | yes | yes | no | analyst and operator only |
 | Ask for an AI summary of an incident | yes | yes | yes | no | analyst and operator only |
 | Read the organization settings; change mode, branding, AI provider | yes | no | no | no | no |
+| Edit **Settings** (reachability, sign-in, capture, providers, connectors, profiles, feeds, agents, backups); reset someone's second factor | yes | no | no | no | no |
+| Reveal a captured password; download a payload or a packet capture | yes | no | no | no | no |
+| Write and turn on custom detections; turn playbook packs on | yes | read | no | no | no |
+| See Sources and Insights | all clients | all clients | own clients | own client | own sites |
+| See Campaigns | yes | yes | no | no | no |
 | Create, archive and restore clients | yes | no | no | no | no |
 | Create sites, save the profile and decoy plan | yes | no | own clients | no | no |
 | Issue enrolment tokens and deployment kits; revoke agents and tokens | yes | no | own clients | no | no |
@@ -59,6 +64,7 @@ At least one `mssp_admin` must always remain.
 | Replay a rejected notice | yes | no | own clients' destinations | no | no |
 | Replay a rejected observation record | yes | no | yes | no | operator of the site |
 | Create and revoke their own API tokens | yes | yes | yes | yes | yes |
+| Manage their own second factors (**Your account**) | yes | yes | yes | yes | yes |
 
 The console only hides controls. What enforces a role is the API, which refuses the call.
 
@@ -76,7 +82,7 @@ People join a client by invitation. There is no route that adds an existing user
 
 1. On the client page, a client admin (or an organization administrator) chooses Invite and a role: `client_admin` or `client_viewer`. Over the API an invitation lasts 1 to 30 days (default 7).
 2. The console shows the invitation page address (`<this console>/app/invite`) and the token in two separate boxes. The token cannot be shown again; only its digest is stored. Send both through a channel you trust: whoever holds the token gets the role.
-3. The invited person opens `/app/invite` (public, no sign-in), enters the token, a username and a password of 12 to 128 characters, and then signs in at `/login/`.
+3. The invited person opens `/app/invite` (public, no sign-in), enters the token, a username and a password of 12 to 128 characters, and then signs in at `/login/`. At that first sign-in they add a second factor: an authenticator app or a passkey.
 4. If the person is already signed in, only the token is sent and the role is added to that account.
 
 Rules worth knowing:
@@ -99,7 +105,7 @@ See [Command-Line Reference](Command-Line-Reference) for how to run these throug
 
 ## Single sign-on
 
-Optional, configured on the host in the `[organization]` table of `manager.toml`: an HTTPS issuer, a client id, a secret file, a fixed redirect URI ending in `/organization/callback/`, and a map from provider subject to an existing local username. The wizard and the organization settings show it as configured or not. See [Configuration Reference](Configuration-Reference).
+Optional, set by an MSSP admin on **Settings, Sign-in**, or on the host in the `[organization]` table of `manager.toml`: an HTTPS issuer, a client id, a client secret, a fixed redirect URI ending in `/organization/callback/`, and a map from provider subject to an existing local username. Single sign-on users skip the local second factor: their identity provider asks for its own. See [Configuration Reference](Configuration-Reference) and [Settings, Sign-in and Maintenance](Settings-Sign-in-and-Maintenance).
 
 ## API tokens
 
@@ -133,15 +139,19 @@ Events written include:
 |---|---|
 | Access | grants, revokes, token issue and revoke, `enrollment.issue`, `enrollment.redeem` |
 | Tenancy | client and site creation, archiving and unarchiving, `client.quota`, mode changes |
-| Incidents | `incident.acknowledge`, `incident.resolve`, `incident.reopen`, `incident.summary.request` |
+| Sign-in | `mfa.add`, `mfa.remove`, `mfa.recovery-codes`, `mfa.recovery-used`, `mfa.reset`, `mfa.lockout` |
+| Settings and maintenance | `setting.change`, `setting.reset`, `reachability.test`, `backup.request`, `diagnostics.download` |
+| Incidents | `incident.acknowledge`, `incident.resolve`, `incident.reopen`, `incident.assign`, `incident.note`, `incident.summary.request` |
+| Research and capture | `finding.reveal-password`, `payload.download`, `capture.download`, `capture.transcript`, `sensor.packet-capture` |
+| Feeds | `blocklist.create`, `blocklist.update`, `blocklist.delete` |
 | Destinations | `destination.save`, `destination.disable`, `destination.probe`, `routing.set`, `delivery.replay` |
 | Tokens | `canary.create`, `canary.disable`, `canary.enable`, `client.plan` |
 | AI opt-in | `client.ai.enable`, `client.ai.disable` |
 | Organization | `org.alert_channel.clear` |
-| Reports | `report.request`, `report.regenerate` |
+| Reports | `report.request`, `report.regenerate`, `client.report_recipients.set` |
 | MCP | `mcp.call` |
 
-What is never in the audit log: a destination profile's contents, a secret, an enrolment or invitation token, a canary token's label, `match` or lure, or the argument text of an MCP call.
+What is never in the audit log: a destination profile's contents, a secret or a setting's secret value, an enrolment or invitation token, a canary token's label, `match` or lure, or the argument text of an MCP call.
 
 Read it with `GET /api/v1/audit` (paginated, newest first, filters `client` and `action`). An organization administrator sees every event; a client admin sees only their clients' events; anyone else gets 404.
 
