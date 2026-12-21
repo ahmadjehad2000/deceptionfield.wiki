@@ -51,7 +51,7 @@ Secrets (API keys, webhook URLs and signing secrets, SMTP passwords, PSA credent
 - They are read at the moment of use: at send time, at each poll, for each call.
 - They are never stored in the database in clear, returned by the API, shown again in the console, written to the audit log or logged.
 - The API and the console show a profile by name only.
-- A destination's options can never set an endpoint, a secret or a file path; a save that tries is refused. In 0.2.4rc1 a destination *profile* saved on **Settings** by an MSSP admin does accept a host file path in its `*_file` fields; see [Known issues](Troubleshooting#known-issues-in-024rc1).
+- A destination's options can never set an endpoint, a secret or a file path; a save that tries is refused. A destination *profile* saved on **Settings** takes the secret itself in its `*_file` fields, never a path on the host, and an NDJSON archive set there writes only under `exports/`. Paths stored by 0.2.4rc1 are refused, not read.
 - A delivery's reason, a test's result and a connector's reason come from fixed lists of sentences, never from what the remote end said.
 - The files belong to the container user (uid 10001), mode 0600, in directories of mode 0700.
 
@@ -78,8 +78,8 @@ Two controls decide where the install may send.
 
 ## Network isolation
 
-- The `database`, `wire`, `emulation`, `public` and `fetch` networks are internal, with no route out.
-- The manager, the database, the backup service and the sensor have no route to the internet.
+- The `database`, `wire`, `emulation`, `public`, `fetch` and `ai` networks are internal, with no route out.
+- The manager, the database, the backup service and the sensor have no route to the internet. On Compose the manager gets decoy replies from a self-hosted model through the `ai-worker`, on the internal `ai` network that only those two join. The relay's key is derived from the manager's secret key, and neither side logs what an intruder typed.
 - Only the workers (`worker`, `enrich-worker`, `intel-worker`, `ai-worker`, `cloud-worker`), the Tor client and the Cloudflare tunnel join `egress`, which gives them a route out and publishes nothing. The fetch worker's only way out is Tor, so an intruder's server never sees your address.
 - The ingress publishes on `127.0.0.1` only. Exposing the manager is a deliberate step: Caddy (`DF_PUBLIC_HOST`, ports 80 and 443, serving only token paths, agent sync and agent downloads unless `DF_PUBLIC_CONSOLE=1`), a Cloudflare Tunnel, or your own TLS reverse proxy, with secure cookies and the allowed host names set.
 - `canary-dns`, `canary-smtp`, `enrich-worker`, `fetch-worker`, `tor` and `cowrie` run with a read-only file system, no capabilities and `no-new-privileges`. The manager and sensor containers run as an unprivileged user.
@@ -138,7 +138,7 @@ See [AI Summaries](AI-Summaries).
 
 ## Sign-in
 
-Every local account needs a second factor (an authenticator app or a passkey) before it opens anything; there is no switch to turn this off. A password-only session reaches only the sign-in pages, and the API answers it 401 `mfa_required`. Ten wrong codes lock the second step for 15 minutes. Single sign-on users rely on their identity provider. API and MCP tokens are separate credentials, and creating one needs a full sign-in. See [Settings, Sign-in and Maintenance](Settings-Sign-in-and-Maintenance).
+Every local account needs a second factor (an authenticator app or a passkey) before it opens anything; there is no switch to turn this off. A password-only session reaches only the sign-in pages, and the API answers it 401 `mfa_required`. Ten wrong codes lock the second step for 15 minutes. Wrong passwords are throttled: ten for one user name from one address in 15 minutes lock that name from that address, and thirty from one address lock the address, each for 15 minutes, audited as `signin.lockout`. The account itself is never locked, so nobody can keep a person out from elsewhere. Install settings change only from a console session whose second factor was used in the last 15 minutes; an API token can read them but never change them (403 `step_up_required`). Single sign-on users rely on their identity provider. API and MCP tokens are separate credentials, and creating one needs a full sign-in. See [Settings, Sign-in and Maintenance](Settings-Sign-in-and-Maintenance).
 
 ## What research capture keeps
 

@@ -148,7 +148,7 @@ A decoy file is a plan item with a file name, a location and text. Add one in th
 | `shared` (the shared folder) | `shared_dir` from `agent.json` | `shared_dir` | `shared_dir` |
 
 - `shared_dir` is a key in `agent.json`; there is no enrolment flag for it. While it is unset, `shared` files go to the `documents` folder.
-- The `documents` folder is not created. While it does not exist its items fail with the reason `location folder missing`. Most Linux hosts have no `/srv/share`, so set `shared_dir` there.
+- A configured `shared_dir` is created if missing. The `documents` folder is created only on Linux, and only its last level: the agent makes `/srv/share` when `/srv` exists, so the default plan's files land on a fresh server. On a host without `/srv`, and on any OS whose documents folder is missing, its items fail with the reason `location folder missing`.
 - The agent never overwrites a file it did not place. An existing file with the same name makes the item fail with `name in use`.
 - File placements go to an agent on its next sync after enrolment, once per sensor. A plan edited afterwards is not pushed to agents that already have placements.
 

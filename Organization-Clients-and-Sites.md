@@ -12,7 +12,7 @@ Access is organised as **Organization > Client > Site**.
 
 Switch mode in the setup wizard, with `PATCH /api/v1/org`, or on the host with `deceptionfield org mode mssp`. Adding a second client in single mode is refused. The mode cannot change back to `single` while more than one client besides `default` is live.
 
-Client and site slugs are 1 to 50 characters: lowercase letters, digits and hyphens, starting with a letter. A client's slug is fixed once created. In 0.2.4rc1 a client whose slug is 50 characters long cannot get a site: keep client slugs shorter than about 40 characters ([Known issues](Troubleshooting#known-issues-in-024rc1)).
+Client and site slugs are 1 to 50 characters: lowercase letters, digits and hyphens, starting with a letter. A client's slug is fixed once created. A client's name cannot be blank.
 
 Site names and sensor names are unique across the whole install, not per client. Prefix them with the client slug, such as `acme-hq` and `acme-hq-web1`.
 
@@ -39,10 +39,10 @@ At least one `mssp_admin` must always remain.
 | Task | `mssp_admin` | `mssp_analyst` | `client_admin` | `client_viewer` | Site roles |
 |---|---|---|---|---|---|
 | See clients, sites, findings, incidents | all clients | all clients | own clients | own clients (read-only portal) | own sites |
-| Acknowledge and resolve incidents; assign, add notes, mark a source as expected | yes | yes | yes | no | analyst and operator only |
+| Acknowledge, resolve and reopen incidents; assign, add notes, mark a source as expected | yes | yes | yes | no | analyst and operator only |
 | Ask for an AI summary of an incident | yes | yes | yes | no | analyst and operator only |
 | Read the organization settings; change mode, branding, AI provider | yes | no | no | no | no |
-| Edit **Settings** (reachability, sign-in, capture, providers, connectors, profiles, feeds, agents, backups); reset someone's second factor | yes | no | no | no | no |
+| Edit **Settings** (reachability, sign-in, capture, providers, connectors, profiles, feeds, agents, backups), from a session with a recent second factor; reset someone's second factor; deactivate and activate accounts | yes | no | no | no | no |
 | Reveal a captured password; download a payload or a packet capture | yes | no | no | no | no |
 | Write and turn on custom detections; turn playbook packs on | yes | read | no | no | no |
 | See Sources and Insights | all clients | all clients | own clients | own client | own sites |
@@ -115,6 +115,7 @@ Each user can create personal API tokens for the REST API and the MCP server.
 - Expiry is 1 to 365 days, or never.
 - Creating and revoking a token need a browser session. A token cannot create or delete tokens.
 - A token can do no more than its user. It stops working when its user is deactivated or loses every grant.
+- A token can read install settings but never change them (403 `step_up_required`): a change needs a console session with a recent second factor. See [Settings, Sign-in and Maintenance](Settings-Sign-in-and-Maintenance#settings-in-the-console).
 - Token issue and revoke are written to the audit log.
 
 See [API and MCP](API-and-MCP).
@@ -138,8 +139,8 @@ Events written include:
 | Area | Actions |
 |---|---|
 | Access | grants, revokes, token issue and revoke, `enrollment.issue`, `enrollment.redeem` |
-| Tenancy | client and site creation, archiving and unarchiving, `client.quota`, mode changes |
-| Sign-in | `mfa.add`, `mfa.remove`, `mfa.recovery-codes`, `mfa.recovery-used`, `mfa.reset`, `mfa.lockout` |
+| Tenancy | client and site creation, archiving and unarchiving, `client.quota`, `site.quota`, `retention.purge`, mode changes |
+| Sign-in | `mfa.add`, `mfa.remove`, `mfa.recovery-codes`, `mfa.recovery-used`, `mfa.reset`, `mfa.lockout`, `mfa.step-up`, `signin.lockout`, `user.deactivate`, `user.activate` |
 | Settings and maintenance | `setting.change`, `setting.reset`, `reachability.test`, `backup.request`, `diagnostics.download` |
 | Incidents | `incident.acknowledge`, `incident.resolve`, `incident.reopen`, `incident.assign`, `incident.note`, `incident.summary.request` |
 | Research and capture | `finding.reveal-password`, `payload.download`, `capture.download`, `capture.transcript`, `sensor.packet-capture` |
@@ -163,12 +164,12 @@ Two retention quotas limit how many observations are kept:
 
 | Quota | Default | Set with |
 |---|---|---|
-| Per client, across all its sites | 1,000,000 observations | `deceptionfield client quota SLUG N` (N is 0 or more; audited as `client.quota` with the old and new values) |
-| Per site | 250,000 observations | `deceptionfield quota SITE MAX_OBSERVATIONS` |
+| Per client, across all its sites | 1,000,000 observations | `deceptionfield client quota SLUG N` (N is at least 1; audited as `client.quota` with the old and new values) |
+| Per site | 250,000 observations | `deceptionfield quota SITE MAX_OBSERVATIONS` (at least 1; audited as `site.quota`) |
 
 Ingest is refused with "Client retention quota reached" when a batch would exceed the client quota. Agents then drop events slowly and report them as loss; canary hits over quota are dropped with a warning at most once a minute per site.
 
-Preview or run retention for a site with `deceptionfield retention SITE DAYS [--execute]`.
+Preview or run retention for a site with `deceptionfield retention SITE DAYS [--execute]`, where `DAYS` is 1 to 36500. Each `--execute` run is audited as `retention.purge`.
 
 ## Branding
 

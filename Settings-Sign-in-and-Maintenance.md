@@ -8,10 +8,11 @@ What an MSSP administrator sets in the console, how everyone signs in, and how t
 
 - Each field says where its value comes from: **Set in manager.toml** (locked: the file wins), **Set here**, or **Default**. **Reset** returns it to the default. A table in the file, such as `[destination_profiles]`, locks the whole section.
 - AI providers, cloud connectors, destination profiles and TAXII collections are added from a form built from their type.
-- Secrets typed in the console (API keys, client secrets, webhook URLs, CA certificates) are stored encrypted with a key derived from `manager.key` and never shown again.
-- Every change and reset is in the audit log, never with a secret's value. A change reaches every process within 10 seconds; the few that need a restart say so.
+- Secrets typed in the console (API keys, client secrets, webhook URLs, CA certificates) are stored encrypted with a key derived from `manager.key` and never shown again. A `*_file` field in the console takes the secret itself, never a path on the host; to keep a secret in a file, name the file in `manager.toml`. A path typed into the console in 0.2.4rc1 is not read: its destination's deliveries say so. An NDJSON archive set in the console writes under `exports/`.
+- **A change needs a recent second factor.** Saving or resetting a key or a section needs a console session whose code or passkey was used in the last 15 minutes. Past that, the console asks for a code or a passkey once and then saves. An API token can read the settings but never change them (403 `step_up_required`). A single sign-on session past 15 minutes is asked to sign in again.
+- Every change and reset is in the audit log, never with a secret's value; a save that changes nothing is not. A change reaches every process within 10 seconds; the few that need a restart say so.
 
-The full list of tabs and keys is in [Configuration Reference](Configuration-Reference#settings-in-the-console). Two known issues concern destination profiles saved here; read [Known issues](Troubleshooting#known-issues-in-024rc1) before you add them.
+The full list of tabs and keys is in [Configuration Reference](Configuration-Reference#settings-in-the-console).
 
 ## A second factor for everyone
 
@@ -22,12 +23,13 @@ Every local account signs in with a password and a second factor: an authenticat
 - **Later sign-ins** ask, after the password, for a code from the app, a recovery code or the passkey (`/login/verify/`).
 - A passkey needs HTTPS or `localhost`, and works only at the host name it was made at.
 - Ten wrong codes in a row lock the second step for 15 minutes.
+- Wrong passwords are slowed too: ten for one user name from one address in 15 minutes lock that name from that address, and thirty from one address, whatever the names, lock the address, each for 15 minutes. The account itself is never locked, so nobody can keep a person out from elsewhere. Each lock is audited as `signin.lockout`.
 - Single sign-on users are exempt: their identity provider asks for its own second factor.
 - API and MCP tokens are unaffected.
 
-**Your account** (the username in the header) lists your factors, adds an authenticator app or a passkey, removes one (never the last) and makes new recovery codes. In 0.2.4rc1 the new codes are not shown; see [Known issues](Troubleshooting#known-issues-in-024rc1).
+**Your account** (the username in the header) lists your factors, adds an authenticator app or a passkey, removes one (never the last) and makes new recovery codes, which it shows once.
 
-**Settings, Sign-in** lists everyone with access and how many factors each has. An MSSP admin can **Reset second factor** for a lost phone or key: it removes that person's factors and recovery codes and signs them out everywhere, and their next sign-in sets a new factor. A locked-out administrator is reset from the host: `docker compose run --rm manager --config /config/manager.toml mfa-reset USERNAME`. Single sign-on (OIDC) is set on the same tab.
+**Settings, Sign-in** lists everyone with access and how many factors each has. An MSSP admin can **Reset second factor** for a lost phone or key: it removes that person's factors and recovery codes and signs them out everywhere, and their next sign-in sets a new factor. An MSSP admin can also **Deactivate** an account other than their own: it is signed out, cannot sign in, and its API tokens stop working; its roles are kept for when it is turned back on with **Activate**. A locked-out administrator is reset from the host: `docker compose run --rm manager --config /config/manager.toml mfa-reset USERNAME`. Single sign-on (OIDC) is set on the same tab.
 
 See [Signing in](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/sign-in.md).
 
@@ -40,14 +42,14 @@ Canary links, DNS names and agent sync must be reachable from where an intruder 
 - Or put your own TLS proxy in front, and set the public address, allowed host names and secure cookies in **Settings, Reachability**.
 - **Settings, Reachability, Run the self-test** checks from outside: the name resolves, the certificate is valid, a token path answers as this manager, and a public resolver reaches the DNS zone. Each failure says what to fix. The self-test never raises a finding.
 
-In 0.2.4rc1, a token hit through any of these is credited to the proxy's address; see [Known issues](Troubleshooting#known-issues-in-024rc1). Commands for an existing install: [Operations Runbook](Operations-Runbook#make-the-manager-reachable).
+A token hit is credited to the caller's address. On a Compose install the bundled Caddy and tunnel are trusted already; behind your own proxy, add its address under **Settings, Reachability, Trusted proxies**. Addresses you add there are merged with the bundled ones, and the setting shows the whole list in effect. Commands for an existing install: [Operations Runbook](Operations-Runbook#make-the-manager-reachable).
 
 See [Reachability](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/reachability.md).
 
 ## Backups, health and diagnostics
 
-- The `backup` service writes a daily archive (database and `manager/`, so secrets too) to `DF_HOME/backups`, keeps 14 by default, and restores with `docker compose run --rm backup restore FILE`. See [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades).
-- **Settings, Health and backups** shows each service's heartbeat and version, pending migrations, disk, the delivery queue, the certificate and the last backup, with what to fix first. It also sets how many backups to keep, the backup hour, and where health notices go.
+- The `backup` service writes a daily archive (the database, `manager/` and the bundled sensor's key and `sensor.toml`, so secrets too) to `DF_HOME/backups`, keeps 14 by default, and restores with `docker compose run --rm backup restore FILE`. See [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades).
+- **Settings, Health and backups** shows each service's heartbeat and version, pending migrations, disk, the delivery queue, the certificate, the reachability self-test and the last backup, with what to fix first. While decoy replies are on and the `ai-worker` is not running, that is listed as a problem too. **Back up now** says when no backup service runs. It also sets how many backups to keep, the backup hour, and where health notices go.
 - **Download diagnostics** gives a support bundle without secrets: versions, the health above, every setting as the console shows it (a secret only as set or not), counts, and the manager's last 200 warnings and errors. Every download is audited.
 
 ## Agents that keep up

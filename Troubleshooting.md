@@ -1,6 +1,6 @@
 # Troubleshooting
 
-This page lists symptoms with their cause and fix, built from the failure reasons and states the product reports: installer messages, sign-in and setup, agents and sensors, decoys, canary tokens and reachability, cloud connectors, deliveries, reports and AI summaries. It ends with the [known issues in 0.2.4rc1](#known-issues-in-024rc1).
+This page lists symptoms with their cause and fix, built from the failure reasons and states the product reports: installer messages, sign-in and setup, agents and sensors, decoys, canary tokens and reachability, cloud connectors, deliveries, reports and AI summaries. It ends with [what is left before 0.2.4](#before-024).
 
 Reasons shown by the product are fixed sentences. Search this page for the exact text.
 
@@ -43,7 +43,9 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | A passkey cannot be added, or is not offered | The browser allows passkeys only on HTTPS or `localhost`, and a passkey works only at the host name it was made at | Open the console at its HTTPS name, or use an authenticator app |
 | Codes are refused and the second step is locked for 15 minutes | Ten wrong codes in a row. A right password does not lift the lock | Wait 15 minutes, or have an MSSP admin reset your factors |
 | You lost your phone or key | Your only factor is gone | Sign in with a recovery code, or ask an MSSP admin for **Reset second factor** in **Settings, Sign-in**. For the last administrator, on the host: `mfa-reset USERNAME` (see [Command-Line Reference](Command-Line-Reference)) |
-| **Make new recovery codes** shows no codes, and the old ones stop working | A known issue in 0.2.4rc1 | See [Known issues](#known-issues-in-024rc1) |
+| `Too many failed sign-ins from this address. Wait 15 minutes and try again.` | Ten wrong passwords for one user name from one address in 15 minutes lock that name from that address; thirty from one address, whatever the names, lock the address. A right password is refused meanwhile. The account itself is never locked, and the lock is in the audit log as `signin.lockout` | Wait 15 minutes. Sign-in from another address is not affected |
+| Saving a setting says `Confirm with your second factor: install settings change only within 15 minutes of it` (403 `step_up_required`) | Install settings change only from a console session whose code or passkey was used in the last 15 minutes | Give a code or a passkey when the console asks; it then saves. A single sign-on session past 15 minutes signs in again |
+| A script that changes settings with an API token gets 403 `step_up_required` (`Install settings change only from a console session: an API token can read them`) | An API token can read install settings but never change them | Change the setting in the console, or pin it in `manager.toml` |
 | The API answers 401 with `mfa_required` | A browser session gave its password but not its second factor | Finish the second step. API tokens are not affected |
 | "an administrator must finish setup" | Setup is unfinished and you are not an administrator | An organization administrator completes the wizard at `/app/setup` |
 | The console shows 404s for new assets after a rebuild | The manager indexes built assets once at start | Restart the manager |
@@ -67,6 +69,8 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | The RMM script prints one line and exits 1 under 32-bit PowerShell | The script was piped to PowerShell, so it has no file to run again in 64-bit PowerShell | Run it from a file |
 | The agent is enrolled but the decoys are never reached on Windows | Windows Defender Firewall blocks inbound connections to the new listener | Allow inbound TCP on the decoy ports (18721 for the default plan) for `deceptionfield-agent.exe` |
 | The agent stops serving and retries every 60 seconds | The manager answered 403: the credential was revoked, or the client is archived | Intended after a revoke. Otherwise enrol again |
+| The bundled sensor stops its decoys and logs `sensor: the manager refused this sensor's key (HTTP 403)` (`docker compose logs sensor`) | The manager does not know the sensor's key. After a restore on a new host, the new install's `sensor/` was kept, but the restored database knows the old install's key | Copy the backup's `sensor/` (unpacked in `backups/restore-.../`) over `$DF_HOME/sensor` as root, then `docker compose restart sensor`. A backup from 0.2.4rc1 holds no `sensor/`: give the sensor a new key; see [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#024rc1-to-024rc2). The sensor logs when the key is accepted again |
+| An agent's or sensor's events are refused (422): `An event is dated more than 10 minutes ahead of the manager's clock: check the sensor's clock`, or `more than 90 days ago` | The host's clock is wrong. The manager logs each refusal (`Refused events from sensor NAME: ...`, also in Diagnostics). The agent then sends one event at a time, and discards an event refused three times, reported as loss | Set the host's clock (NTP). The sensor's status shows its clock skew, and its page lists a clock more than 2 minutes off as a problem |
 | The agent refuses its state directory on Windows, naming a path and an owner SID | A file or folder there is owned by another account, or is a reparse point or has more than one hard link | Remove it and enrol again. Run `enroll` and `run` as the same account |
 | The Windows service starts and stops again | The agent exited | Read `agent.log` in the state directory |
 | The trip test stays at waiting | No observation has arrived since the test started: the try path was not requested on port 18721 of the right host, a firewall blocks it, or the agent cannot reach the manager | Request the shown path again; check the firewall and the manager URL |
@@ -82,7 +86,7 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 
 | State or reason | Cause | Fix |
 |---|---|---|
-| `location folder missing` | The `documents` folder does not exist on the host (most Linux hosts have no `/srv/share`) | Create it, or set `shared_dir` in `agent.json` |
+| `location folder missing` | The `documents` folder does not exist on the host. On Linux the agent makes `/srv/share` itself, but only when `/srv` exists | Create it, or set `shared_dir` in `agent.json` |
 | `name in use` | A file with the decoy's name exists and the agent did not place it. The agent never overwrites it | Rename or remove that file |
 | Open watcher unavailable: `fanotify not permitted (needs root)` | The Linux agent runs without root | Run it as root. Drift detection works either way |
 | Open watcher unavailable: `audit policy disabled` | On Windows the File System audit subcategory, which the agent enables for file auditing, is off and cannot be re-enabled (Group Policy) | Allow the subcategory in policy. Change, rename and deletion detection continue either way |
@@ -108,7 +112,7 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | A DNS token never records a hit | The zone is not delegated, UDP port 53 does not reach `canary-dns`, or the responder could not load the token list yet | Check with `dig +trace`; check `DF_CANARY_DNS_PUBLISH` and the firewall; read the `canary-dns` log |
 | A new DNS token misses its first lookups | The token list reloads every 10 seconds | Wait 10 seconds after creating one |
 | A URL token's link points at `127.0.0.1` or an internal name | Neither a canary link base nor a public address is set, so the address the console was opened on is used | Set **Public address** (or **Canary link base**) in **Settings, Reachability** |
-| A hit's source is your proxy's address, also behind the bundled Caddy or Cloudflare Tunnel | A known issue in 0.2.4rc1: **Trusted proxies** has no effect | See [Known issues](#known-issues-in-024rc1). The forwarded address is in the hit's evidence |
+| A hit's source is your own proxy's address | The proxy is not in **Settings, Reachability, Trusted proxies**. On Compose the bundled Caddy and Cloudflare Tunnel are trusted without a setting; Settings shows the addresses in effect | Add your proxy's address to **Trusted proxies**. The forwarded address is in the hit's evidence either way |
 | The reachability self-test fails | The check that failed says what to fix: no public address, a name with no public address, an invalid or expiring certificate, a closed or unforwarded port, or a DNS zone that is not delegated | Fix what it names and run it again. A token-path failure on a home or office network may be hairpin NAT: try a URL token from a phone off Wi-Fi |
 | Caddy gets no certificate | Let's Encrypt checks the name over port 80 before it issues one | Point the name's A or AAAA record at the host and open ports 80 and 443 to it |
 | Several hits show as one with "+N folded" | Hits within 60 seconds of the first fold into it | By design |
@@ -143,7 +147,8 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | State or reason | Cause | Fix |
 |---|---|---|
 | No profile is listed when adding a destination | No profile serves that scope or client | An MSSP admin adds one in **Settings, Destinations**, or a host administrator adds a `[destination_profiles.NAME]` table to `manager.toml` and restarts the manager and the worker |
-| Destinations saved earlier stay `delayed` after the destination profiles were saved again | A known issue in 0.2.4rc1 | See [Known issues](#known-issues-in-024rc1) |
+| `A file path entered in the console is not used: enter the secret itself there, or name the file in manager.toml` | A `*_file` field of a profile saved in **Settings** takes the secret itself, never a host path. A path typed there in 0.2.4rc1 is refused, not read | Type the secret into the profile in the console, or name the file in the profile's table in `manager.toml` |
+| `The secret this destination was saved with is no longer stored: save the destination again` | The profile's secret the destination was saved with is gone | Save the destination again |
 | A save is refused (422) | The options do not validate for the type, or name an endpoint, a secret or a file | Use only the type's options |
 | A save is refused (409) | The name is used in another scope, or someone else saved the destination first | Choose another name, or reload and edit again |
 | `Destination address refused` | The outbound guard refused the address: a private or loopback address without `allow_private`, an `http://` URL without `allow_http`, or an address that is never allowed | Fix the profile; replay |
@@ -178,7 +183,7 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | A report email failed, for example `SMTP recipients refused` | The mail server refused it. A failed send is not retried | Fix the recipients or the destination; the report stays downloadable |
 | The usage section reads "No usage was measured" | The month has no usage row: metering had not started | |
 | A month stays Provisional / `complete` is false | Not every day of the month is closed, or it is the client's first month | |
-| No usage at all | Only the long-running worker meters. `worker --once` does not | Run the `worker` service |
+| No usage at all | Neither the `worker` service nor a cron job of `worker --once` runs, so nothing meters | Run the `worker` service |
 | Many reports take minutes on the 1st | At most three are rendered per minute | Wait |
 
 ## AI summaries
@@ -198,7 +203,8 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | `Provider declined to answer` | The provider returned a refusal instead of an answer | Retry by hand |
 | `Summary failed` | Another failure; the `ai-worker` log has it | Read the log |
 | A summary shows as out of date (`stale`) | The incident gained a finding or changed state | Refresh it |
-| Decoys never answer with the model | No self-hosted provider is set (a hosted one is never used for this), the decoy's sensor does not use research capture, the client opted out, or the daily budget (500 by default) is spent. On a Compose install the manager probably cannot reach the provider at all | The client page's **Decoy replies** says why not. See [Known issues](#known-issues-in-024rc1) |
+| Decoys never answer with the model | No self-hosted provider is set (a hosted one is never used for this), the decoy's sensor does not use research capture, the client opted out, or the daily budget (500 by default) is spent. On Compose the replies are written by the `ai-worker`, so it must run | The client page's **Decoy replies** says why not |
+| `Decoy replies are written by the ai-worker on this install, and it is not running: add ai to COMPOSE_PROFILES in .env and run docker compose up -d` (also a problem in **Settings, Health and backups**) | Decoy replies are on, and the `ai-worker`, which calls the model for the manager, is not running. Decoys answer from their scripts | Add `ai` to `COMPOSE_PROFILES` in `.env`, then `docker compose up -d`. The provider must be reachable from the `ai-worker`; see [AI Summaries](AI-Summaries#decoy-replies) |
 
 ## API and MCP
 
@@ -213,19 +219,11 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | An MCP client cannot connect | It does not negotiate a protocol revision the server speaks | Use a client that negotiates revision `2025-11-25` or `2025-06-18` through `initialize` |
 | A tool answers `Not allowed` or is missing from `tools/list` | The token's user has no role that may use it | Use an account with the role |
 
-## Known issues in 0.2.4rc1
+## Before 0.2.4
 
-These bugs are confirmed in 0.2.4rc1. Each will be fixed in a later release.
+No known defect is open. 0.2.4rc2 fixes everything the end-to-end testing of 0.2.4rc1 found, every known issue this wiki listed for it included, and four more defects found by running the real install, backup and restore, Let's Encrypt (against its test server), Suricata, Samba, MISP's library and a self-hosted model in containers.
 
-| Issue | What happens | Workaround |
-|---|---|---|
-| Token hits behind a proxy are credited to the proxy | Behind the bundled Caddy, a Cloudflare Tunnel or your own proxy, a token hit's source is the proxy's address. The manager's web server (Waitress) drops `X-Forwarded-For`, so **Trusted proxies** (`trusted_proxies`) has no effect | None in the product. If source addresses matter, expose the canary routes directly instead of through a proxy |
-| Trusted proxies is locked on a Compose install | **Settings, Reachability, Trusted proxies** shows as set by the host and cannot be changed: `deploy/compose.yaml` sets `DF_TRUSTED_PROXIES` (to the bundled Caddy and tunnel), which pins the key. It would have no effect anyway (see the row above) | None needed until the row above is fixed |
-| Decoy replies probably cannot reach the provider on a Compose install | The manager calls the self-hosted model itself, and in `deploy/compose.yaml` the manager is only on internal networks (`database`, `wire`, `public`), with no route to the provider. This is inferred from the Compose file, not tested at runtime | None yet. Decoys fall back to their scripted replies, so nothing breaks; they only answer less convincingly |
-| Destination profiles accept host file paths | A destination profile saved in **Settings, Destinations** accepts a path on the host in its `*_file` fields. Only MSSP admins can save profiles | Type secrets into profiles, never paths. Keep the number of MSSP admin accounts small |
-| Saving the destination profiles again breaks earlier destinations | After the destination-profiles section is saved again with its secrets retyped, destinations saved before stay `delayed` | Save each destination again afterwards. Once they deliver, replay the notices that queued in the meantime |
-| New recovery codes are not shown | **Make new recovery codes** in **Your account** does not show the new codes, and the old ones stop working | None in the console. An MSSP admin can reset the person's factors (**Settings, Sign-in, Reset second factor**); their next sign-in sets a new factor and new codes |
-| A client with a 50-character identifier cannot get a site | A client whose slug is 50 characters long cannot be given a site | Keep client slugs shorter than about 40 characters. A slug is fixed once the client is created |
+What is left is checking it on real systems: Let's Encrypt and a Cloudflare tunnel on a public server, agent updates through the Windows service and launchd, decoy hosts on a live LAN, macOS file-open detection, registry breadcrumbs, Microsoft Sentinel in Azure, MISP and firewalls pulling the feeds, a hardware security key, and managers on hosts of their own. The runbooks for a Linux server, Windows, a Mac and Azure are in the repository's [verification.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/verification.md#on-your-own-systems-the-checks-before-024). If something on this page does not match what you see, open an issue.
 
 ## Still stuck
 

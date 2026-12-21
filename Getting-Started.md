@@ -14,10 +14,10 @@ You need:
 ## 1. Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ahmadjehad2000/deceptionfield/v0.2.4-rc.1/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ahmadjehad2000/deceptionfield/v0.2.4-rc.2/install.sh | sh
 ```
 
-The URL names the release tag, so the script, the Compose files it downloads and the image it pulls (`ghcr.io/ahmadjehad2000/deceptionfield:0.2.4-rc.1`, linux/amd64 and linux/arm64) are all the same version. Nothing is built on your host. The image carries the agent for Windows, Linux and macOS, so the manager hands out agents by itself. 0.2.4rc1 is a release candidate (tag `v0.2.4-rc.1`); the [releases page](https://github.com/ahmadjehad2000/deceptionfield/releases) names the latest release. Read [Known issues in 0.2.4rc1](Troubleshooting#known-issues-in-024rc1) before you rely on it.
+The URL names the release tag, so the script, the Compose files it downloads and the image it pulls (`ghcr.io/ahmadjehad2000/deceptionfield:0.2.4-rc.2`, linux/amd64 and linux/arm64) are all the same version. Nothing is built on your host. The image carries the agent for Windows, Linux and macOS, so the manager hands out agents by itself. 0.2.4rc2 is a release candidate (tag `v0.2.4-rc.2`); the [releases page](https://github.com/ahmadjehad2000/deceptionfield/releases) names the latest release. No known defect is open; see [Before 0.2.4](Troubleshooting#before-024) for what is still being checked on real systems.
 
 **The signature check.** The image is signed by the repository's release workflow. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the installer checks the signature of the exact digest it pulled and installs nothing if the check fails. Without cosign it goes on and prints a line starting `NOT VERIFIED`. To refuse an unverified install, pipe to `DF_VERIFY=1 sh` instead of `sh`.
 
@@ -121,8 +121,6 @@ Either secret generated in the Kit step (the enrolment token or the sensor key) 
 
 The client page shows a Continue setup link while the client has no live sensor. Below it, **Finish setting up** lists what the client still lacks, each linked to the page that finishes it: a saved plan, a sensor or agent that reported, a planted canary token, alerts that reach someone, and a passed reachability self-test. It disappears once all are done.
 
-Keep client slugs short: in 0.2.4rc1 a client whose slug is 50 characters long cannot get a site (see [Known issues](Troubleshooting#known-issues-in-024rc1)).
-
 ## 5. See a first detection
 
 The installer's sample workspace already places a decoy on the bundled sensor. Open:
@@ -147,7 +145,7 @@ The default install listens on `127.0.0.1` only. Canary links, documents and AI-
 
 Then run **Settings, Reachability, Run the self-test**. It checks from outside that the name resolves, the certificate is valid, a token path answers as this manager and, with a DNS zone, that a public resolver reaches it. Each failed check says what to fix.
 
-In 0.2.4rc1, behind any of these a token hit is credited to the proxy's address, not the caller's; see [Known issues](Troubleshooting#known-issues-in-024rc1).
+A token hit is credited to the caller's address. Caddy and the tunnel are trusted proxies already; behind your own proxy, add its address under **Settings, Reachability, Trusted proxies**, or hits are credited to the proxy.
 
 Files under `manager/`, `sensor/` and `out/` belong to the container user (uid 10001), mode 0700 and 0600. Most settings no longer need them: an MSSP admin sets them on **Settings**. To edit `manager.toml` anyway, use `sudo` or a root container; [Operations Runbook](Operations-Runbook) has the commands.
 

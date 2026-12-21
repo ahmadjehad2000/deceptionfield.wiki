@@ -31,9 +31,9 @@ Findings and incidents are each `open`, `acknowledged` or `resolved`.
 |---|---|---|---|
 | `open` | Acknowledge | `acknowledged` | A person |
 | `open` or `acknowledged` | Resolve, with a reason | `resolved` | A person |
-| `resolved` | Reopen | `open` | Only a later finding from the same source within 24 hours |
+| `resolved` | Reopen | `open` | A person, or a later finding from the same source within 24 hours |
 
-Anything else is refused. Nobody reopens an incident by hand.
+Anything else is refused. Each move takes the incident's findings with it.
 
 Resolve reasons:
 
@@ -53,7 +53,7 @@ Four severities, ascending: `low`, `medium`, `high`, `critical`. A finding's sev
 
 ## The rule table
 
-Every built-in finding rule, as defined in `deceptionfield/rules.py`: 33 in 0.2.4rc1. Your own [custom detections](Detections-and-Playbooks) add rules named `custom-<id>`, which read like built-in ones everywhere.
+Every built-in finding rule, as defined in `deceptionfield/rules.py`: 33 in 0.2.4rc2. Your own [custom detections](Detections-and-Playbooks) add rules named `custom-<id>`, which read like built-in ones everywhere.
 
 | Rule id | Title | Severity | Triggered when | Grouped by | ATT&CK | ATLAS |
 |---|---|---|---|---|---|---|
@@ -107,13 +107,13 @@ An incident can move between pages while you page through, when a new finding ra
 
 **Evidence.** Each finding's Evidence button opens, in place, what the finding was raised on: the time, the decoy or token, what was done to it, the source address and what it does and does not establish. A protocol decoy shows the user, domain, workstation and client tool; a research shell offers its [session replay](Sharing-Replay-and-Campaigns#session-replay). An MSSP admin gets **Reveal password** for a cleartext a research sensor captured, and **Download pcapng** and **Show transcript** for a [packet capture](Packet-Capture); each is recorded in the audit log. **Download handoff packet** saves the evidence with the finding's review history as one JSON file.
 
-**Acting.** Analysts and operators of the incident's site see **Acknowledge** (on an open incident) and **Resolve** (on an open or acknowledged one). That means organization analysts and administrators, client admins, and site analysts and operators. Resolve asks for a reason. If the server refuses a move, its message is shown and the chosen reason is kept. Viewers, engineers and portal users read only.
+**Acting.** Analysts and operators of the incident's site see **Acknowledge** (on an open incident), **Resolve** (on an open or acknowledged one) and **Reopen** (on a resolved one). That means organization analysts and administrators, client admins, and site analysts and operators. Resolve asks for a reason. If the server refuses a move, its message is shown and the chosen reason is kept. Viewers, engineers and portal users read only.
 
 **Assignment.** Analysts and operators give an incident to anyone who can act on its site, or take it themselves (**Take it**). Every change is audited and listed in the notes.
 
 **Notes.** Analysts and operators add a note of up to 4000 characters for the next analyst. Every reader of the incident sees the notes, oldest first, together with assignments, sources marked as expected and the notes playbook packs add. The handoff packet carries them.
 
-**Mark source as expected.** For a network source, such as a scanner or an audit, an analyst marks the address as expected on the incident's site (or, as a client admin or an MSSP role, on every site of the client) for 24 hours, 7 days, 30 days or until withdrawn, with a reason. The incident is resolved as Expected, and until the mark ends that address raises no finding there; its observations are kept. The client page lists the marks under **Expected sources**, where they are withdrawn. A source that reached the decoys only through a proxy cannot be marked.
+**Mark source as expected.** For a network source, such as a scanner or an audit, an analyst marks the address as expected on the incident's site (or, as a client admin or an MSSP role, on every site of the client) for 24 hours, 7 days, 30 days or until withdrawn, with a reason. The incident is resolved as Expected, and until the mark ends that address raises no finding there; its observations are kept. The client page lists the marks under **Expected sources**, where they are withdrawn, and an incident whose source is under a mark shows it with **Withdraw**. A source that reached the decoys only through a proxy cannot be marked.
 
 Over the API:
 

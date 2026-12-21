@@ -44,7 +44,7 @@ A destination is built from two parts, usually owned by two different people.
 
 People choose a profile by name and never see or change what it holds. Options can never set an endpoint, a secret or a file path; a save that tries is refused. If no profile is listed when you add a destination, an MSSP admin has to add one first: see [Operations Runbook](Operations-Runbook#add-a-destination-profile) and [Configuration Reference](Configuration-Reference). A `[destination_profiles]` table in `manager.toml` locks the profiles in the console.
 
-**Known issues in 0.2.4rc1.** A profile saved in the console accepts a host file path in its `*_file` fields: type secrets in, never paths. And after the profiles are saved again with their secrets retyped, destinations saved earlier stay `delayed` until each is saved again. See [Troubleshooting](Troubleshooting#known-issues-in-024rc1).
+**Secrets in a console profile.** A profile's `*_file` field in the console takes the secret itself, never a path on the host; a secret kept in a file is named in `manager.toml`. A path typed into the console in 0.2.4rc1 is refused, not read: that destination's deliveries say `A file path entered in the console is not used: enter the secret itself there, or name the file in manager.toml`. Retyping a profile's secret leaves destinations saved earlier working; migration 0054 repaired those 0.2.4rc1 had left without their secret. A destination whose secret is gone says `The secret this destination was saved with is no longer stored: save the destination again`. A changed profile needs **Settings, Destinations** and so a recent second factor; see [Settings, Sign-in and Maintenance](Settings-Sign-in-and-Maintenance#settings-in-the-console).
 
 A destination keeps the profile's values as they were when it was last saved, so save it again to take up a changed endpoint. Removing a profile does not stop a destination that uses it; disable the destination.
 
@@ -65,7 +65,7 @@ A destination keeps the profile's values as they were when it was last saved, so
 | `elastic` | Records only, through the bulk API |
 | `ndjson` | Records only, appended to a local file |
 
-For SMS, point a `webhook` destination at an SMS gateway or an automation that sends the text. A native SMS destination is on the [Roadmap](Roadmap). Setting up Microsoft Sentinel: [Sharing, Replay and Campaigns](Sharing-Replay-and-Campaigns#microsoft-sentinel).
+For SMS, point a `webhook` destination at an SMS gateway or an automation that sends the text. A native SMS destination is on the [Roadmap](Roadmap). Setting up Microsoft Sentinel, with the repository's `scripts/azure-sentinel-setup.sh` that creates what it needs in Azure: [Sharing, Replay and Campaigns](Sharing-Replay-and-Campaigns#microsoft-sentinel).
 
 **Private certificate authorities.** A self-hosted Splunk, Elasticsearch, webhook receiver, syslog receiver or mail server often has a certificate from your own authority: give the profile that authority's certificate as `ca_file`. The destination's certificate must then chain to it, and its name must still match. A certificate that fails the check holds the delivery as `delayed` with `Destination certificate not trusted`, and nothing is sent.
 
@@ -167,7 +167,7 @@ The notice body has `schema` (`deceptionfield.notice/1`), `id`, `event`, `sequen
 | `leased` | The worker has claimed it (a lease lasts 45 seconds) |
 | `acknowledged` | The destination answered 2xx |
 | `written` | Sent to a destination that gives no answer (syslog and NDJSON) |
-| `delayed` | A 408, 429, 5xx or connection failure; retried with a growing, randomised wait of up to 5 minutes, without a limit on attempts |
+| `delayed` | A 408, 429, 5xx or connection failure; retried with a growing, randomised wait of up to 5 minutes, without a limit on attempts. A `Retry-After` from the destination is honoured, up to 5 minutes |
 | `rejected` | Any other answer, or the outbound guard refused the address. Not retried on its own |
 
 - **Events.** `opened`, `raised` (a new finding raised the severity), `reopened`, `acknowledged` and `resolved`. Each is queued once per destination.
@@ -179,17 +179,17 @@ A delivery's reason comes from a fixed list of sentences, never from what the re
 
 ### The delivery log and replay
 
-Open a destination's name to see its delivery log (`/app/destinations/ID`): each notice with its incident, event, state, attempts, reason, due time and replays, newest first, with a state filter and Load more.
+Open a destination's name to see its delivery log (`/app/destinations/ID`): each notice with its incident, event, state, attempts, reason, due time and replays, newest first, with a state filter and Load more. Test sends are listed there too.
 
 **Replay** queues a rejected delivery again. Fix the cause first (the profile, the options, the remote side). Over the API: `POST /api/v1/deliveries/{id}/replay`.
 
 ## Testing a destination
 
-**Send test** asks the worker to try the destination and shows a fixed sentence as the result, such as `Test delivered` or `Access confirmed`. The page waits about 30 seconds; after that it says the test is queued, and the result appears in the Last test column on reload.
+**Send test** asks the worker to try the destination and shows a fixed sentence as the result, such as `Test delivered` or `Access confirmed`. The page waits about 30 seconds; after that it says the test is queued, and the result appears in the Last test column on reload. A test result is kept when the destination is edited, and says when it predates the last change.
 
 | Type | What a test does |
 |---|---|
-| Webhook, Slack, Teams, email, syslog, Splunk | One test notice (`"test": true`, incident `INC-0`, source `192.0.2.1`) |
+| Webhook, Slack, Teams, email, syslog, Splunk, Sentinel | One test notice (`"test": true`, incident `INC-0`, source `192.0.2.1`) |
 | PagerDuty, Opsgenie | **A real alert**, resolved or closed straight after. It can page whoever is on call |
 | A PSA | One authenticated read; no ticket is created |
 
@@ -209,7 +209,7 @@ Before every send the worker resolves the destination's host and checks each add
 - Loopback, RFC 1918, CGNAT and IPv6 unique-local addresses are refused unless the profile sets `allow_private = true`.
 - `http://` URLs are refused unless the profile sets `allow_http = true`.
 
-A refused send is `rejected` with `Destination address refused`. HTTP requests ignore proxy environment variables, follow no redirects (a 3xx answer is a rejection) and time out after 10 seconds. See [Security Model](Security-Model).
+A profile is checked when it is saved, too: a private or plain-HTTP address without its flag is refused then, with the reason. A refused send is `rejected` with `Destination address refused`. HTTP requests ignore proxy environment variables, follow no redirects (a 3xx answer is a rejection) and time out after 10 seconds. See [Security Model](Security-Model).
 
 ## See also
 

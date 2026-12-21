@@ -173,7 +173,7 @@ Rows are ordered by month, then client. A range covers at most 36 months.
 - **Metering starts the first minute the worker runs.** Usage is counted from then on.
 - **A client's first month stays incomplete**, because the days before the worker first saw it have no row.
 - **Days the worker missed** are created and closed late from what is still stored. At most 62 days are filled back.
-- **`worker --once` does not meter** and does not schedule reports.
+- **`worker --once` meters once.** It runs the per-minute work a single time after its deliveries, scheduled reports included, so a cron job of it keeps metering current.
 - An archived client gets no new days. The host command exports its existing rows; the API and the console list only clients that are not archived.
 
 ## See also

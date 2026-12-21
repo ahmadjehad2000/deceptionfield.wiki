@@ -4,7 +4,7 @@ This page covers what to back up, the backup and restore procedures, updating an
 
 ## Scheduled backups
 
-Since 0.2.4 the `backup` service writes one archive a day to `$DF_HOME/backups`: `df-YYYYMMDDTHHMMSSZ.tar.gz`, holding the database (`pg_dump -Fc`) and `manager/` with its secrets, mode 0600, and `status.json` with the last result. Anyone with an archive can read everything the install holds: copy them off the host, encrypted.
+Since 0.2.4 the `backup` service writes one archive a day to `$DF_HOME/backups`: `df-YYYYMMDDTHHMMSSZ.tar.gz`, holding the database (`pg_dump -Fc`), `manager/` with its secrets (`manager.key`, the database password, any key files) and `sensor/` (the bundled sensor's `sensor.key` and `sensor.toml`, whose credential the database holds; not its event queue), mode 0600, and `status.json` with the last result. Archives taken before 0.2.4rc2 hold no `sensor/`. Anyone with an archive can read everything the install holds: copy them off the host, encrypted.
 
 - **Settings, Health and backups** sets how many to keep (14 by default) and the hour in UTC (02:00 by default), shows the last backup and its error, and has **Back up now** (taken within a minute).
 - From the host: `docker compose run --rm backup now` takes one, `docker compose logs backup` shows what it did.
@@ -13,11 +13,13 @@ Since 0.2.4 the `backup` service writes one archive a day to `$DF_HOME/backups`:
 
 1. Stop everything but the database: `docker compose stop manager worker sensor ingress enrich-worker fetch-worker intel-worker ai-worker cloud-worker caddy tunnel` (the services you do not run are skipped).
 2. Wait two minutes: the restore refuses while a service has reported in that time or holds a connection.
-3. `docker compose run --rm backup restore df-20300101T020000Z.tar.gz`. The database is replaced by the backup's. The backup's `manager/` is unpacked in `backups/restore-.../manager`.
-4. On the same host nothing else is needed. On a new host, install first, then copy that `manager/` over `$DF_HOME/manager` as root (it belongs to uid 10001) before starting.
+3. `docker compose run --rm backup restore df-20300101T020000Z.tar.gz`. The database is replaced by the backup's (`pg_restore --clean`), and its password becomes the one in the backup's `manager/pg.pass`. The backup's `manager/` and `sensor/` are unpacked next to it in `backups/restore-.../`.
+4. On the same host nothing else is needed. On a new host, install first, then copy that `manager/` over `$DF_HOME/manager` and that `sensor/` over `$DF_HOME/sensor` as root (both belong to uid 10001) before starting anything: the services read the database password from `manager/`, and the bundled sensor's key must be the one the restored database knows. Agents on other hosts keep their own keys and need nothing.
 5. `docker compose up -d`, then run `migrate` if the backup is from an older version.
 
-Test a restore before you need it, on another host. For replicas and recovery points see [High availability](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/high-availability.md) and [Backups](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/backups.md). The manual steps below still work, for a one-off copy or an install without the service.
+A sensor whose key the manager refuses stops its decoys and says so once in its log (`docker compose logs sensor`): copy the backup's `sensor/` as in step 4. A backup from 0.2.4rc1 has no `sensor/`; see [0.2.4rc1 to 0.2.4rc2](#024rc1-to-024rc2), step 11.
+
+Test a restore before you need it, on another host. This procedure was run end to end on a new host with the real installer; the repository's `scripts/verify-restore.sh CHECKOUT WORKDIR` repeats that run (it installs, attacks the SSH decoy, backs up, destroys the stack, installs again and restores). For replicas and recovery points see [High availability](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/high-availability.md) and [Backups](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/backups.md). The manual steps below still work, for a one-off copy or an install without the service.
 
 ## What to back up
 
@@ -106,7 +108,7 @@ Read the release's entry in the [changelog](https://github.com/ahmadjehad2000/de
 ### With the published image
 
 1. Take a backup (above).
-2. Set `DF_VERSION` in `$DF_HOME/.env` to the new release's image tag, for example `DF_VERSION=0.2.4-rc.1`.
+2. Set `DF_VERSION` in `$DF_HOME/.env` to the new release's image tag, for example `DF_VERSION=0.2.4-rc.2`.
 3. Pull the image, run `migrate`, and recreate the services:
 
    ```sh
@@ -126,7 +128,7 @@ Read the release's entry in the [changelog](https://github.com/ahmadjehad2000/de
 
    ```sh
    git fetch --tags
-   git checkout v0.2.4-rc.1
+   git checkout v0.2.4-rc.2
    docker build -t deceptionfield:dev .
    ```
 
@@ -151,9 +153,33 @@ The Docker sensor is updated with its image, not this way.
 
 ## Notes for each upgrade
 
+### 0.2.4rc1 to 0.2.4rc2
+
+0.2.4rc2 is the second release candidate: image tag `0.2.4-rc.2`, Git tag `v0.2.4-rc.2`, package version `0.2.4rc2`. It fixes every known issue of 0.2.4rc1 and adds no feature. Read the release's [CHANGELOG](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md#upgrading-from-024rc1) first. Then:
+
+1. **Back up**: `docker compose run --rm backup now`.
+2. **Take the release's `deploy/compose.yaml` and `deploy/backup.sh` into `$DF_HOME`.** They add the `ai` network, widen the `public` network (Compose recreates it on `up`), and give the backup service the bundled sensor's folder.
+3. Set `DF_VERSION=0.2.4-rc.2` in `.env`, then `docker compose pull`, `docker compose run --rm manager --config /config/manager.toml migrate` and `docker compose up -d`. The migrations are 0054 (repair destinations whose secret 0.2.4rc1 dropped), 0055 (sign-in failures) and 0056 (heartbeats).
+4. **Settings changes need a recent second factor.** A script that changed settings with an API token now gets 403 `step_up_required`: change those settings in the console, or pin them in `manager.toml`.
+5. **A `*_file` path typed into the console** in 0.2.4rc1 is no longer read: such a destination's deliveries say so. Enter the secret itself in the console, or name the file in `manager.toml`.
+6. **Decoy replies from a self-hosted model need the `ai-worker`**: add `ai` to `COMPOSE_PROFILES` in `.env`, then `docker compose up -d`.
+7. **Trusted proxies.** On Compose, Caddy and the tunnel are trusted without a setting. Remove any workaround you put in front of token traffic, and keep only your own proxies in **Settings, Reachability, Trusted proxies**.
+8. **Clocks.** Agents and sensors whose clock is more than 10 minutes off have their events refused; the sensor's status shows its clock skew. Set their clocks (NTP).
+9. **Command-line scripts.** Commands now print a line saying what they changed, failures are one `error:` line with exit 1, and `client quota` refuses 0. See [Command-Line Reference](Command-Line-Reference).
+10. **Agents of 0.2.4rc1 update themselves** to 0.2.4rc2 unless updates are off. The new default decoys (`/.env`, `/.git/config`) go only into new plans.
+11. **A backup from 0.2.4rc1 restored on a new host** has no `sensor/`. After the restore, in `$DF_HOME` with `DF_HOME` set as above, give the bundled sensor (named `build`) a new key, put it in place of the old one and restart the sensor:
+
+    ```sh
+    docker compose run --rm -v "$DF_HOME/sensor:/sensor" manager --config /config/manager.toml rotate build --out /sensor/sensor.key.new
+    sudo mv "$DF_HOME/sensor/sensor.key.new" "$DF_HOME/sensor/sensor.key"
+    docker compose restart sensor
+    ```
+
+    Backups taken by 0.2.4rc2 hold the key.
+
 ### 0.2.3 to 0.2.4rc1
 
-0.2.4rc1 is a release candidate: image tag `0.2.4-rc.1`, Git tag `v0.2.4-rc.1`, package version `0.2.4rc1`. Read the release's [CHANGELOG](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md#upgrading-from-023) and the [known issues](Troubleshooting#known-issues-in-024rc1) first. Then:
+0.2.4rc1 was the first release candidate: image tag `0.2.4-rc.1`, Git tag `v0.2.4-rc.1`, package version `0.2.4rc1`. Read the release's [CHANGELOG](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md#upgrading-from-023) first. To go from 0.2.3 straight to 0.2.4rc2, follow these steps with `DF_VERSION=0.2.4-rc.2` and the 0.2.4rc2 release's files (`migrate` then applies 0035 to 0056), and read [0.2.4rc1 to 0.2.4rc2](#024rc1-to-024rc2) for what changed since. Then:
 
 1. **Decide on research capture first.** After the upgrade every deployment captures for research (user names, passwords encrypted, commands, sessions, kept 30 days) unless you say otherwise. To keep 0.2.3's behaviour, add `[capture]` with `default = "standard"` to `manager/manager.toml` before restarting, or switch single deployments to Standard on the client page afterwards. If you run decoys for clients, check this against your contracts and data-processing terms.
 2. **Every account sets a second factor at its next sign-in**, the administrator included: have an authenticator app or a passkey ready. A locked-out administrator is reset on the host with `mfa-reset USERNAME`.

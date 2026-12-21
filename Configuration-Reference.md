@@ -39,15 +39,15 @@ Since 0.2.4, everything the manager reads while it runs can be set by an MSSP ad
 
 Rules:
 
-- **The file wins.** A value set in `manager.toml` (or an environment variable such as `DF_TRUSTED_PROXIES` or `DF_CANARY_DNS_ZONE`) is shown locked as **Set in manager.toml**. A table in the file, such as `[destination_profiles]` or `[cloud]`, locks the whole section. Remove it from the file, and restart, to manage it in the console.
+- **The file wins.** A value set in `manager.toml` (or an environment variable such as `DF_CANARY_DNS_ZONE`) is shown locked as **Set in manager.toml**. A table in the file, such as `[destination_profiles]` or `[cloud]`, locks the whole section. Remove it from the file, and restart, to manage it in the console.
 - Each value says where it comes from: **Set in manager.toml**, **Set here** or **Default**. **Reset** returns a value to its default.
-- **Secrets** typed in the console (API keys, client secrets, webhook URLs, CA certificates) are stored encrypted under `secret_file` and never shown again. In a section, a `*_file` field takes the secret's text itself.
-- Every change and reset is in the audit log (`setting.change`, `setting.reset`), never with a secret's value.
+- **Secrets** typed in the console (API keys, client secrets, webhook URLs, CA certificates) are stored encrypted under `secret_file` and never shown again. In a section, a `*_file` field takes the secret's text itself, never a path on the host. A path stored there by 0.2.4rc1 is refused, not read: the destination's deliveries say `A file path entered in the console is not used`. To keep a secret in a file, name the file in `manager.toml`. An NDJSON archive set in the console must write under `exports/`, for example `exports/notices.ndjson`.
+- **A change needs a recent second factor**: a console session whose code or passkey was used in the last 15 minutes. The console asks once and saves. An API token can read the settings, and gets 403 `step_up_required` for a change.
+- Every change and reset is in the audit log (`setting.change`, `setting.reset`), never with a secret's value. A save that changes nothing is not audited.
 - Shown but set only by the deployment: the folders (`pcap_dir`, `samples_dir`, `data_dir`, the backups folder), the canary DNS zone and the install-wide `[destinations]`.
 
 Values set only in the console have no TOML key: the health notice settings, the backup schedule, the email destination for reports, session recording for replay, the campaign settings, and the blocklists and feed tokens.
 
-See the known issues with destination profiles saved in the console: [Troubleshooting](Troubleshooting#known-issues-in-024rc1).
 
 ## The `.env` file
 
@@ -55,11 +55,11 @@ See the known issues with destination profiles saved in the console: [Troublesho
 |---|---|---|
 | `DF_HOME` | `$HOME/deceptionfield` | The install directory. Required by the Compose file |
 | `DF_IMAGE` | `ghcr.io/ahmadjehad2000/deceptionfield` | Image repository. An install from a checkout sets `deceptionfield` |
-| `DF_VERSION` | the installed release, for example `0.2.4-rc.1` | Image tag. An install from a checkout sets `dev`. Change it to upgrade; see [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#update-an-install) |
+| `DF_VERSION` | the installed release, for example `0.2.4-rc.2` | Image tag. An install from a checkout sets `dev`. Change it to upgrade; see [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#update-an-install) |
 | `DF_MANAGER_PORT` | `19720` | Host port for the manager, published on `127.0.0.1` |
 | `DF_SENSOR_PORT` | `19721` | Host port for the sensor, published on `127.0.0.1` |
 | `COMPOSE_PROJECT_NAME` | `deceptionfield` | Compose project name, used for the containers and the database volume |
-| `COMPOSE_PROFILES` | written by the installer | The optional services `docker compose up -d` starts, separated by commas: `fetch` (fetch worker and Tor, by default), `ssh` (Cowrie), `public` (Caddy), `tunnel` (Cloudflare Tunnel), and any you add: `dns`, `email`, `ai`, `cloud`, `intelligence` |
+| `COMPOSE_PROFILES` | written by the installer | The optional services `docker compose up -d` starts, separated by commas: `fetch` (fetch worker and Tor, by default), `ssh` (Cowrie), `public` (Caddy), `tunnel` (Cloudflare Tunnel), and any you add: `dns`, `email`, `ai` (the `ai-worker`, which writes AI summaries and decoy replies), `cloud`, `intelligence` |
 
 ### Entry point and port variables
 
@@ -110,9 +110,9 @@ password_file = "pg.pass"
 | `hosts` | Allowed Host headers. Add every public host name, including the host of `public_url` and of `DF_CANARY_BASE_URL` |
 | `secure_cookies` | Set to `true` behind an HTTPS entry point |
 | `[postgres]` | `name`, `host`, `port`, `user`, `password_file` |
-| `trusted_proxies` | Optional. Addresses of the proxies in front of the manager: a token hit through one is meant to be credited to the address it forwards. The Compose file sets the bundled Caddy and tunnel through `DF_TRUSTED_PROXIES`, which pins it, so on a Compose install it is shown locked in the console. **In 0.2.4rc1 it has no effect**; see [Known issues](Troubleshooting#known-issues-in-024rc1) |
+| `trusted_proxies` | Optional. Addresses of your own proxies in front of the manager: a token hit through one is credited to the right-most `X-Forwarded-For` address, the one the proxy appended; anything to its left stays in the evidence only. On a Compose install the bundled Caddy and tunnel are trusted already (`DF_TRUSTED_PROXIES` in `compose.yaml`); the addresses listed here are added to those, and **Settings, Reachability** shows the whole list in effect |
 | `public_url` | Optional, such as `"https://df.example.com"`. The manager address written into deployment kits and agent install commands, the base of canary URLs when `DF_CANARY_BASE_URL` is unset, and what makes the incident link in a notice absolute. Its host name must be listed in `hosts`. Without it, a kit uses the address of the request that made it |
-| `sensor_image` | Optional. The container image named in a deployment kit's command; the default is `ghcr.io/ahmadjehad2000/deceptionfield:0.2.4-rc.1`. Set it to an image the sensor hosts can pull when you deploy remote Docker sensors |
+| `sensor_image` | Optional. The container image named in a deployment kit's command; the default is `ghcr.io/ahmadjehad2000/deceptionfield:0.2.4-rc.2`. It must be an image reference. Set it to an image the sensor hosts can pull when you deploy remote Docker sensors |
 | `agent_download_base` | Optional. Makes agent install commands download the binaries from another base URL, for example a mirror. The checksums still come from the manager's `SHA256SUMS`, so the mirror must serve the same bytes |
 | `report_font` | Optional. The path of a TrueType font file (`.ttf`), relative to the configuration file's directory, used for monthly reports; or upload the font in **Settings, Reports**. Without it reports use the built-in Helvetica, which draws Latin-1 text only. A path that cannot be loaded fails every report with `Render failed` |
 | `ai_daily_calls` | AI calls each client may make per UTC day. Default 200 |

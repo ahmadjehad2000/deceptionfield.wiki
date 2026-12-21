@@ -2,7 +2,7 @@
 
 Deceptionfield is an open-source, self-hosted deception platform. You plant decoys that nobody has a reason to touch (documents on the network, files on endpoints, fake servers of the services intruders move through, credentials that lead to them, canary links, documents and DNS names, honey cloud credentials and directory accounts, lures for AI agents), and when one is touched you get one incident that says what happened, how bad it is and what to do. It runs on your own host with Docker Compose: a Django manager, a React console, a Go agent and PostgreSQL.
 
-This wiki describes **0.2.4rc1**, a release candidate (tag `v0.2.4-rc.1`, image `ghcr.io/ahmadjehad2000/deceptionfield:0.2.4-rc.1`). Read its [known issues](Troubleshooting#known-issues-in-024rc1) before you rely on it.
+This wiki describes **0.2.4rc2**, the second release candidate (tag `v0.2.4-rc.2`, image `ghcr.io/ahmadjehad2000/deceptionfield:0.2.4-rc.2`). It fixes everything found in 0.2.4rc1, and no known defect is open. What is left before 0.2.4 is checking it on real systems: see [Before 0.2.4](Troubleshooting#before-024).
 
 ## Who it is for
 
@@ -19,29 +19,31 @@ This wiki describes **0.2.4rc1**, a release candidate (tag `v0.2.4-rc.1`, image 
 - **Open and self-hosted.** The source is open under AGPL-3.0, the data stays on your host, and output uses standard formats: OCSF events and MITRE ATT&CK technique ids.
 - **Made to integrate.** A REST API and an MCP server give your tools and AI clients access to incidents, coverage and response actions, under the same roles as the console.
 
-## New in 0.2.4rc1
+## New in 0.2.4
+
+What the 0.2.4 release candidates add over 0.2.3.
 
 | Feature | Where |
 |---|---|
 | Settings for everything in the console; a `manager.toml` value pins a key | [Settings, Sign-in and Maintenance](Settings-Sign-in-and-Maintenance), [Configuration Reference](Configuration-Reference#settings-in-the-console) |
-| A second factor (authenticator app or passkey) for every local account | [Settings, Sign-in and Maintenance](Settings-Sign-in-and-Maintenance#a-second-factor-for-everyone) |
+| A second factor (authenticator app or passkey) for every local account; settings change only after a recent second factor; slowed password guessing | [Settings, Sign-in and Maintenance](Settings-Sign-in-and-Maintenance#a-second-factor-for-everyone) |
 | The older server-rendered pages are now **Operations** in the console; old addresses redirect | [Settings, Sign-in and Maintenance](Settings-Sign-in-and-Maintenance#the-older-pages-are-gone) |
 | A four-step setup wizard and client onboarding, and **Finish setting up** | [Getting Started](Getting-Started) |
-| Assignment, notes, expected sources and ATT&CK names on incidents | [Incidents and Response](Incidents-and-Response#working-incidents-in-the-console) |
+| Assignment, notes, expected sources, reopening by hand and ATT&CK names on incidents | [Incidents and Response](Incidents-and-Response#working-incidents-in-the-console) |
 | Caddy with automatic HTTPS, Cloudflare Tunnel and a reachability self-test | [Settings, Sign-in and Maintenance](Settings-Sign-in-and-Maintenance#reachable-tokens), [Operations Runbook](Operations-Runbook#make-the-manager-reachable) |
-| Daily backups, install health and a diagnostics bundle | [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#scheduled-backups) |
+| Daily backups, restore on a new host, install health and a diagnostics bundle | [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#scheduled-backups) |
 | Agent automatic updates with rollback, health history and notices, emailed reports | [Deploying Agents and Sensors](Deploying-Agents-and-Sensors#automatic-updates), [Monitoring and Client Portal](Monitoring-and-Client-Portal#health-history-and-health-notices), [Reports and Usage](Reports-and-Usage#email) |
 | 29 protocol decoys, breadcrumbs and profile edits, SMB uploads, decoy hosts on Windows, macOS and IPv6, name poisoning detection | [Lateral Movement and Research](Lateral-Movement-and-Research) |
 | macOS decoy-file opens with `eslogger` | [Deploying Agents and Sensors](Deploying-Agents-and-Sensors#endpoint-mode-and-decoy-files) |
 | File tokens, an email address token and web app traps | [Decoys and Canary Tokens](Decoys-and-Canary-Tokens#canary-tokens) |
 | Research capture, payload fetching through Tor, session replay | [Lateral Movement and Research](Lateral-Movement-and-Research#research-capture), [Sharing, Replay and Campaigns](Sharing-Replay-and-Campaigns#session-replay) |
-| Personas, the fingerprint suite and tarpits; decoy replies by a self-hosted model | [Lateral Movement and Research](Lateral-Movement-and-Research#harder-to-recognise-as-decoys), [AI Summaries](AI-Summaries#decoy-replies) |
+| Personas, the fingerprint suite and tarpits; decoy replies by a self-hosted model, through the `ai-worker` on Compose | [Lateral Movement and Research](Lateral-Movement-and-Research#harder-to-recognise-as-decoys), [AI Summaries](AI-Summaries#decoy-replies) |
 | Source enrichment, the source view and insights | [Investigation and Insights](Investigation-and-Insights) |
 | Custom detections in YAML and playbook packs | [Detections and Playbooks](Detections-and-Playbooks) |
 | Agent health and opt-in packet capture | [Packet Capture](Packet-Capture) |
 | Pull-only blocklists, MISP, Suricata and Prometheus feeds; Microsoft Sentinel; campaigns | [Sharing, Replay and Campaigns](Sharing-Replay-and-Campaigns) |
 | CI scanning and fuzzing, a threat model, high availability and scale guidance with a load test | [Security Model](Security-Model#supply-chain-and-assurance), [System Architecture](System-Architecture#scale-and-high-availability) |
-| Upgrading from 0.2.3 | [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#023-to-024rc1) |
+| Upgrading from 0.2.4rc1 or 0.2.3 | [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#024rc1-to-024rc2), [from 0.2.3](Backup-Restore-and-Upgrades#023-to-024rc1) |
 
 ## Administrator guide
 
@@ -80,7 +82,7 @@ For the person who runs the host.
 | [Operations Runbook](Operations-Runbook) | Start and stop, optional services, logs, setup codes, second-factor resets, secrets, reachability, health checks |
 | [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades) | Scheduled and manual backups, restore, updating to a new release and the notes for each upgrade |
 | [Security Model](Security-Model) | Tenant isolation, sign-in, secrets, the outbound guard, network isolation, research capture, reporting a vulnerability |
-| [Troubleshooting](Troubleshooting) | Symptom, cause and fix, and the [known issues in 0.2.4rc1](Troubleshooting#known-issues-in-024rc1) |
+| [Troubleshooting](Troubleshooting) | Symptom, cause and fix, and [what is left before 0.2.4](Troubleshooting#before-024) |
 | [Roadmap](Roadmap) | What is next |
 
 ## See also

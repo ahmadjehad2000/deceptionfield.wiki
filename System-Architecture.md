@@ -68,19 +68,19 @@ Every service in `deploy/compose.yaml`. Services with a profile are not started 
 | Service | Purpose | Networks | Profile |
 |---|---|---|---|
 | `postgres` | PostgreSQL 16. Holds all state, in the `database` volume. Its password comes from the Compose secret `db` (the file `manager/pg.pass`) | `database` | |
-| `manager` | The Django application, served by Waitress: console, REST API, MCP server, wire API for sensors and agents, canary listener, rules and incidents, settings, pull-only feeds. Mounts `manager/` read-only at `/config`, `captures/` for opt-in packet captures, and `samples/` and `backups/` read-only | `database`, `wire`, `public` | |
+| `manager` | The Django application, served by Waitress: console, REST API, MCP server, wire API for sensors and agents, canary listener, rules and incidents, settings, pull-only feeds. Mounts `manager/` read-only at `/config`, `captures/` for opt-in packet captures, and `samples/` and `backups/` read-only | `database`, `wire`, `public`, `ai` | |
 | `worker` | Delivers observation records and incident notices to destinations, tracks each delivery, renders and emails monthly reports, measures usage, runs custom detections and playbook packs, records health history and sends health notices, and runs the reachability self-test. Mounts `manager/` read-only, `out/` at `/out` and `captures/` | `database`, `egress` | |
 | `sensor` | The Python sensor: serves the decoy references of the bundled site and records each interaction; protocol decoys run through the agent's engine in the same image. Mounts `sensor/` | `wire`, `emulation` | |
 | `ingress` | nginx in front of the manager and sensor ports. Publishes `127.0.0.1:${DF_MANAGER_PORT:-19720}` to port 18720, `127.0.0.1:${DF_SENSOR_PORT:-19721}` to port 18721 and the SSH decoy port on `${DF_SSH_PUBLISH:-127.0.0.1:19722}` | `entry`, `wire` | |
 | `enrich-worker` | Downloads open GeoIP, network and blocklist data into `enrich/` and profiles every source address locally; no address is sent anywhere. Read-only file system, no capabilities | `database`, `egress` | |
-| `backup` | Runs `backup.sh` on the PostgreSQL image: one archive a day of the database and `manager/` into `backups/`, and **Back up now**. Mounts `manager/` read-only | `database` | |
+| `backup` | Runs `backup.sh` on the PostgreSQL image: one archive a day of the database, `manager/` and the bundled sensor's `sensor.key` and `sensor.toml` into `backups/`, and **Back up now**. Mounts `manager/` and `sensor/` read-only | `database` | |
 | `caddy` | Automatic HTTPS for `DF_PUBLIC_HOST`: publishes ports 80 and 443 and serves only token paths, agent sync and agent downloads (and the console with `Caddyfile.console`). Fixed address `.2` on `public` | `entry`, `public` | `public` |
 | `tunnel` | `cloudflared`: a Cloudflare named tunnel to the manager, with no open port. Fixed address `.3` on `public` | `egress`, `public` | `tunnel` |
 | `fetch-worker` | Fetches the payloads research sessions asked for, through Tor only, into `samples/`; keeps them gzipped and unrun. Read-only file system, no capabilities | `database`, `fetch` | `fetch` |
 | `tor` | A Tor client built locally from a pinned Alpine, with a SOCKS port on the `fetch` network only. Read-only file system, no capabilities | `fetch`, `egress` | `fetch` |
 | `canary-smtp` | Receives mail for email tokens under `DF_CANARY_DNS_ZONE`; keeps the sender and subject, never a body. Listens on 2525, published on `${DF_CANARY_SMTP_PUBLISH:-127.0.0.1:2525}`. Read-only file system, no capabilities | `database`, `smtp` | `email` |
 | `intel-worker` | Builds and sends STIX bundles over TAXII | `database`, `egress` | `intelligence` |
-| `ai-worker` | Generates the incident summaries people ask for and renders the monthly reports that carry an AI narrative. The only process that calls an AI provider | `database`, `egress` | `ai` |
+| `ai-worker` | Generates the incident summaries people ask for and renders the monthly reports that carry an AI narrative. On Compose it also writes decoy replies for the manager through its relay on the `ai` network. The only process that calls an AI provider | `database`, `egress`, `ai` | `ai` |
 | `cloud-worker` | Polls the `[cloud.*]` connectors, read-only, once a minute, for uses of honey credentials and accounts | `database`, `egress` | `cloud` |
 | `canary-dns` | A small authoritative UDP responder for DNS canary tokens. Listens on 5353 in the container; published on `${DF_CANARY_DNS_PUBLISH:-127.0.0.1:5353}`. Read-only file system, no capabilities, `no-new-privileges` | `database`, `dns` | `dns` |
 | `cowrie` | The SSH decoy (Cowrie), with this install's own host name and versions from `cowrie.env`. The sensor relays SSH to it and reads its log. Read-only file system, no capabilities, `no-new-privileges`, logging off | `emulation` | `ssh` |
@@ -99,9 +99,10 @@ Restart policy: `unless-stopped` for the default services and for `ai-worker`, `
 | `wire` | yes | `manager`, `sensor`, `ingress` | The ingress reaches the manager and the sensor; the sensor reaches the manager |
 | `emulation` | yes | `sensor`, `cowrie` | The sensor relays SSH to Cowrie |
 | `entry` | no | `ingress`, `caddy` | Lets the ingress publish its ports on `127.0.0.1`, and Caddy its ports 80 and 443 |
-| `public` | yes | `manager`, `caddy`, `tunnel` | The manager and its public entry points, at fixed addresses in `${DF_PUBLIC_PREFIX:-172.31.250}.0/29` |
+| `public` | yes | `manager`, `caddy`, `tunnel` | The manager and its public entry points, in `${DF_PUBLIC_PREFIX:-172.31.250}.0/24`. Caddy (`.2`) and the tunnel (`.3`) have fixed addresses, the trusted proxies built into the manager; every other address is given from `.128` up |
 | `egress` | no | `worker`, `enrich-worker`, `intel-worker`, `ai-worker`, `cloud-worker`, `tor`, `tunnel` | A route out. Nothing listens on it |
 | `fetch` | yes | `fetch-worker`, `tor` | The fetch worker's only way out is the Tor client |
+| `ai` | yes | `manager`, `ai-worker` | The manager asks the ai-worker for decoy replies; nothing else joins it |
 | `dns` | no | `canary-dns` | Lets `canary-dns` publish its UDP port. Docker cannot publish a port from an internal network. No other service joins it |
 | `smtp` | no | `canary-smtp` | Lets `canary-smtp` publish its port. No other service joins it |
 
@@ -175,7 +176,7 @@ All of these need to reach the manager at its public address. The default instal
 
 ## Scale and high availability
 
-One run of `scripts/loadtest.py` on a 4 vCPU host stored about 300 finding-raising events a second, every one a restricted hit, with no errors; past that the manager queues rather than drops, and agents and sensors spool and retry. These are numbers from one machine, not a guarantee: run the load test on your own hardware before you size a deployment. A separate PostgreSQL host, replicas and recovery points are in [high-availability.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/high-availability.md); the measurements and sizing guidance in [scale.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/scale.md).
+One run of `scripts/loadtest.py` on a 4 vCPU host stored about 300 finding-raising events a second, every one a restricted hit, with no errors; past that the manager queues rather than drops, and agents and sensors spool and retry. These are numbers from one machine, not a guarantee: run the load test on your own hardware before you size a deployment. `loadtest.py prepare --sites N` spreads the test's sensors over N sites: one site takes its events one batch at a time, because admission holds the site's lock, so a single-site run measures one site's ceiling. Two managers behind the ingress on the same 4-core host served without errors but added no throughput, since everything shared the cores: run several managers for availability, and on hosts of their own for capacity. A separate PostgreSQL host, replicas and recovery points are in [high-availability.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/high-availability.md); the measurements and sizing guidance in [scale.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/scale.md).
 
 ## See also
 

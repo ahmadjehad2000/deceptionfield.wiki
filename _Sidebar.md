@@ -1,4 +1,4 @@
-**[Home](Home)** · [New in 0.2.4rc1](Home#new-in-024rc1)
+**[Home](Home)** · [New in 0.2.4](Home#new-in-024)
 
 **Administrator guide**
 
@@ -30,5 +30,5 @@
 - [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades)
 - [Security Model](Security-Model)
 - [Troubleshooting](Troubleshooting)
-- [Known issues in 0.2.4rc1](Troubleshooting#known-issues-in-024rc1)
+- [Before 0.2.4](Troubleshooting#before-024)
 - [Roadmap](Roadmap)

@@ -26,6 +26,9 @@ Things to know:
 
 - `--config` is required for every command except `init`, `mcp-stdio` and `detections validate`.
 - Commands that change tenancy or access act as a system actor (`cli:<user>`) and are written to the audit log.
+- Each command that changes something prints one line saying what it changed. Archiving `default` works but prints a warning: it is the client the install was created with.
+- Bad input (an unknown site, client or sensor, a value out of range, a missing file, an output file that already exists) is one `error:` line on standard error and exit 1, never a traceback. A `--config` that is missing or not valid TOML is named. Set `DF_DEBUG=1` to see the traceback. The long-running services (`manager`, the workers, `sensor`, `canary-*`) keep their tracebacks. A failed `enroll` or `rotate` leaves no key file behind.
+- `deceptionfield --help` describes every command, and `--help` after a command describes that command.
 - The `manager` container mounts `manager/` read-only at `/config` and runs as uid 10001. A command that writes a file (`--out`) needs a writable directory mounted into the container. The installer does this for the sensor key with `-v "$DF_HOME/sensor:/sensor"`. The examples below that mount `out/` follow the same pattern.
 - Commands that print to standard output can be redirected on the host. Add `-T` to `run` when you redirect, as the installer does.
 
@@ -38,7 +41,7 @@ Things to know:
 | `setup [--sample FILE] [--sensor-key-out FILE] [--first-run]` | Migrate and seed a first site and sensor from a sample workspace. `--first-run` creates no `operator` user. For new installs only: never run it on a production database | Run by the installer |
 | `setup-code` | Print a one-time code for creating the first administrator. Valid 24 hours, replaces any earlier code, refused once an organization administrator exists or setup is complete | `dfctl setup-code` |
 | `mfa-reset USERNAME` | Clear an account's second factors and recovery codes and end its sessions; its next sign-in sets a new factor. Audited as `mfa.reset`. For a locked-out administrator | `dfctl mfa-reset alice` |
-| `check` | Run the framework's system checks against the configuration | `dfctl check` |
+| `check` | Run the framework's system checks, then check the deployment: unapplied migrations, `destination_profiles` that do not validate, `*_file` secrets and file settings that cannot be read or are empty, and NDJSON folders that do not exist. Each problem is one `problem:` line naming the setting (never its value); the exit code is 1 if there are any | `dfctl check` |
 | `demo` | Fill a fresh install with two demo clients whose hits raise every rule. Refused once the database holds clients or observations | `dfctl demo`, or `DF_DEMO=1` at install |
 
 ## Clients, sites and access
@@ -46,11 +49,11 @@ Things to know:
 | Command | Purpose | Example |
 |---|---|---|
 | `org mode single\|mssp` | Switch the organization's mode | `dfctl org mode mssp` |
-| `client create SLUG --name NAME` | Create a client | `dfctl client create acme --name "Acme Ltd"` |
+| `client create SLUG --name NAME` | Create a client. The name cannot be blank | `dfctl client create acme --name "Acme Ltd"` |
 | `client list [--json]` | List clients: slug, name, archived or active, site count | `dfctl client list` |
 | `client archive SLUG` | Archive a client: its sites grant nothing and its sensors are refused | `dfctl client archive acme` |
 | `client unarchive SLUG` | Restore an archived client | `dfctl client unarchive acme` |
-| `client quota SLUG N` | Set a client's retained-observation quota, all its sites together (N is 0 or more) | `dfctl client quota acme 2000000` |
+| `client quota SLUG N` | Set a client's retained-observation quota, all its sites together (N is at least 1) | `dfctl client quota acme 2000000` |
 | `site create CLIENT SITE` | Create a site under a client | `dfctl site create acme acme-hq` |
 | `grant USER --org-role R` | Grant an organization role: `mssp_admin` or `mssp_analyst` | `dfctl grant alice --org-role mssp_admin` |
 | `grant USER --client C --client-role R` | Grant a client role: `client_admin` or `client_viewer` | `dfctl grant bob --client acme --client-role client_admin` |
@@ -58,7 +61,7 @@ Things to know:
 | `revoke-access USER (--org \| --client C \| --site S)` | Remove a tenancy grant. At least one `mssp_admin` must always remain | `dfctl revoke-access bob --client acme` |
 | `user USERNAME SITE ROLE` | Create a user with a site role (`viewer`, `analyst`, `engineer`, `operator`). The password comes from `DF_NEW_PASSWORD` or a prompt. The user adds a second factor at their first sign-in | `dfctl user dave acme-hq viewer` (interactive prompt), or pass `-e DF_NEW_PASSWORD` to `run` |
 | `quota SITE MAX_OBSERVATIONS` | Set a site's observation ceiling (a positive number) | `dfctl quota acme-hq 500000` |
-| `retention SITE DAYS [--execute]` | Preview retention for a site; with `--execute`, run it | `dfctl retention acme-hq 90` |
+| `retention SITE DAYS [--execute]` | Preview retention for a site; with `--execute`, run it. `DAYS` is 1 to 36500 | `dfctl retention acme-hq 90` |
 
 `revoke-access` removes a tenancy grant. The plain `revoke NAME` below is unrelated: it acts on a sensor's credential.
 
@@ -99,9 +102,9 @@ These are the commands the Compose services run. You do not normally run them by
 |---|---|---|
 | `manager [--bind ADDR] [--port PORT]` | Serve the manager. Defaults: `127.0.0.1`, port 18720 | `manager` (runs with `--bind 0.0.0.0`) |
 | `sensor` | Serve the sensor. `--config` names `sensor.toml` | `sensor` |
-| `worker [--once]` | Deliver records and notices, render scheduled reports, measure usage. `--once` runs one pass and exits, and does none of the per-minute work (scheduled reports, metering) | `worker` |
+| `worker [--once]` | Deliver records and notices, render scheduled reports, measure usage. `--once` runs one pass, the per-minute work (scheduled reports, metering) included, and exits | `worker` |
 | `intel-worker [--once]` | Build and send STIX bundles over TAXII | `intel-worker` (profile `intelligence`) |
-| `ai-worker [--once]` | Generate incident summaries and render reports with a narrative | `ai-worker` (profile `ai`) |
+| `ai-worker [--once]` | Generate incident summaries and render reports with a narrative. On Compose it also writes decoy replies for the manager, through its relay on the internal `ai` network (not with `--once`) | `ai-worker` (profile `ai`) |
 | `cloud-worker [--once]` | Poll the `[cloud.*]` connectors for uses of honey credentials | `cloud-worker` (profile `cloud`) |
 | `enrich-worker [--once]` | Download open GeoIP, network and blocklist data into `[enrich] data_dir` and profile every source address locally | `enrich-worker` (always on) |
 | `fetch-worker [--once]` | Fetch the payloads research sessions asked for, through `[fetch] egress` (Tor by default), and purge samples after retention | `fetch-worker` (profile `fetch`) |
@@ -131,7 +134,7 @@ See [API and MCP](API-and-MCP).
 
 | Command | Purpose |
 |---|---|
-| `detections validate DIR` | Check every `*.yaml` detection in `DIR`; exits non-zero with each mistake and its line. Needs no database and no `--config`: run it in CI |
+| `detections validate DIR` | Check every `*.yaml` detection in `DIR`; exits non-zero with each mistake and its line. A file that is not UTF-8 is that file's mistake; the others are still checked. Needs no database and no `--config`: run it in CI |
 | `detections sync DIR [--prune]` | Load the detections in `DIR` as file-managed (read-only in the console); `--prune` removes file-managed ones no longer in `DIR` |
 | `detections export DIR` | Write every detection to `DIR` as YAML |
 

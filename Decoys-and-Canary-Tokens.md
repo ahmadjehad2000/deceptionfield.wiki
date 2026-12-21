@@ -7,6 +7,7 @@ This page covers what you plant: the decoy plan, network decoys and file decoys 
 Each client has a decoy plan: the set of decoys its sensors and agents serve. The onboarding wizard's first step (**Profile and plan**) suggests one from a template for the client's industry, grouped as restricted and public, once the profile is saved.
 
 - Until a plan is saved, the plan is the template for the industry. Template text reads like an internal document and holds no real data or working secrets.
+- Every template includes the paths scanners ask web servers for first, `/.env` and `/.git/config`. A plan saved before 0.2.4rc2 keeps its items: add them to it by hand if you want them.
 - A plan has 1 to 20 items with unique ids, and at most 100,000 characters as JSON.
 - A saved plan does not change when the profile does.
 - **Saving a plan deploys nothing.** Decoys reach a host when an agent enrols or a Docker sensor is deployed; see [Deploying Agents and Sensors](Deploying-Agents-and-Sensors).
@@ -26,7 +27,7 @@ Client admins and organization administrators edit the profile and the plan. Any
 | | Network item | Decoy file (endpoint item) |
 |---|---|---|
 | `surface` | `network` | `endpoint` |
-| Addressed by | `path`: `/` then up to 96 letters, digits, `/`, `_` or `-` | `filename` and `location` (`documents` or `shared`) |
+| Addressed by | `path`: `/` then up to 96 letters, digits, `/`, `.`, `_` or `-`, with no `.` or `..` segment and no `//` (so `/.env` and `/.git/config` are fine) | `filename` and `location` (`documents` or `shared`) |
 | `title` | 1 to 120 characters | the same |
 | `text` | 1 to 8192 characters | the same |
 | `audience` | `restricted` or `public` | the same |
@@ -110,7 +111,7 @@ DNS tokens need a zone delegated to `canary-dns`. Until `DF_CANARY_DNS_ZONE` is 
 
 What a hit never records: cookies, the `Authorization` header, query parameter values, the referer's query, fragment or user name and password, and any other header. Values in a query string can carry secrets from whoever triggered the token, so only the names are kept.
 
-**The source address.** For a URL hit it is the address that connected to the manager. Behind a reverse proxy or load balancer, the bundled Caddy and Cloudflare Tunnel included, that is the proxy's address in 0.2.4rc1: the **Trusted proxies** setting is meant to credit the caller instead, but has no effect yet ([Known issues](Troubleshooting#known-issues-in-024rc1)). `X-Forwarded-For` is kept as evidence; it can be forged. For a DNS hit the source is always a resolver, not the person who looked the name up, and the finding says so.
+**The source address.** For a URL hit it is the caller's address. Behind the bundled Caddy or Cloudflare Tunnel that needs no setting: on a Compose install both are trusted proxies already. Behind your own reverse proxy or load balancer, the hit is credited to the proxy's address unless you list it under **Settings, Reachability, Trusted proxies**; the manager then takes the right-most `X-Forwarded-For` address, the one your proxy appended. `X-Forwarded-For` as received is kept as evidence; anything left of the trusted entry came from the caller and can be forged. For a DNS hit the source is always a resolver, not the person who looked the name up, and the finding says so.
 
 ### Folding
 

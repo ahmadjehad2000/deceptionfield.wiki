@@ -10,7 +10,7 @@ AI is optional and off by default. With no provider set, every screen, route and
 - decoy plans come from templates in their own order,
 - monthly reports carry their fixed recommendations.
 
-For summaries and report narratives, **only the `ai-worker` service calls a provider.** The console, the API and the delivery worker never wait on one, so a slow provider never delays a page or a delivery. The one other use is [decoy replies](#decoy-replies), which ask only a self-hosted provider, never a hosted one.
+For summaries and report narratives, **only the `ai-worker` service calls a provider.** The console, the API and the delivery worker never wait on one, so a slow provider never delays a page or a delivery. The one other use is [decoy replies](#decoy-replies), which ask only a self-hosted provider, never a hosted one; on Compose the `ai-worker` makes those calls too.
 
 ## What it does
 
@@ -173,9 +173,19 @@ It is **on by default once a self-hosted provider is set**, and off otherwise. A
 - the client has not opted out: **Decoys answer with the self-hosted model** in the onboarding wizard's first step (on by default), and **Decoy replies** on the client page;
 - the client's decoys asked fewer than **Decoy replies per client per day** times today (500 by default).
 
-**Known issue in 0.2.4rc1:** on a Compose install the manager, which makes this call, is only on internal networks and probably cannot reach the provider, so decoys give their scripted replies. See [Troubleshooting](Troubleshooting#known-issues-in-024rc1).
-
 Bounds: the model has 3 seconds; the decoy sends at most 2 KB of input and its persona, never the client's name; a connection asks at most 24 times; the same input in the same conversation gets the same answer for an hour. No reply is stored. The evidence marks an HTTP page the model wrote, with the profile under **Answered with**. Agents of 0.2.3 never ask. See [Decoy replies](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/llm-replies.md).
+
+### Who calls the model
+
+On Docker Compose the manager has no route out, so the **ai-worker** writes the replies. The two share an internal network of their own, `ai`, which holds nothing else. The manager posts each request to the ai-worker's relay, and the ai-worker calls the self-hosted provider the settings name, then answers. The manager keeps the daily budget, the cache and the limit of four requests at once.
+
+- **Start the ai-worker**: add `ai` to `COMPOSE_PROFILES` in `.env` and run `docker compose up -d`. The same worker writes the incident summaries.
+- **The provider must be reachable from the ai-worker.** A model on the Docker host is at `http://host.docker.internal:11434`, or at the host's LAN address. A model that listens on the host's loopback only cannot be reached: start Ollama with `OLLAMA_HOST=0.0.0.0`. Keep `allow_private` and `allow_http` on the profile for such an address.
+- **The relay needs no setup.** Both sides derive its key from the manager's secret key. Neither side logs what an intruder typed.
+- While replies are on and the ai-worker is not running, decoys stay scripted, the client page's **Decoy replies** says why, and **Settings, Health and backups** lists it as a problem.
+- **The model must answer in 3 seconds.** On 4 CPU cores with no GPU, `qwen2.5:0.5b` answered in about a second but wrote weak replies, and `qwen2.5:1.5b` took over 3 seconds, so every decoy answered from its script. For replies worth having, serve a model of a few billion parameters on a GPU. A slow model costs nothing but its own time.
+
+Without Compose, the manager calls the provider itself.
 
 ## See also
 
