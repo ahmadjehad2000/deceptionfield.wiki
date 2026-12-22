@@ -30,5 +30,5 @@
 - [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades)
 - [Security Model](Security-Model)
 - [Troubleshooting](Troubleshooting)
-- [Before 0.2.4](Troubleshooting#before-024)
+- [Not yet verified on real systems](Troubleshooting#not-yet-verified-on-real-systems)
 - [Roadmap](Roadmap)

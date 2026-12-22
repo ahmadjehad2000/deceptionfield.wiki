@@ -53,7 +53,7 @@ Four severities, ascending: `low`, `medium`, `high`, `critical`. A finding's sev
 
 ## The rule table
 
-Every built-in finding rule, as defined in `deceptionfield/rules.py`: 33 in 0.2.4rc2. Your own [custom detections](Detections-and-Playbooks) add rules named `custom-<id>`, which read like built-in ones everywhere.
+Every built-in finding rule, as defined in `deceptionfield/rules.py`: 33 in 0.2.4. Your own [custom detections](Detections-and-Playbooks) add rules named `custom-<id>`, which read like built-in ones everywhere.
 
 | Rule id | Title | Severity | Triggered when | Grouped by | ATT&CK | ATLAS |
 |---|---|---|---|---|---|---|

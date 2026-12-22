@@ -145,6 +145,19 @@ Every notice and record of one incident has the same `finding_info.uid`, so a SI
 
 Every observation record (NDJSON, Elasticsearch, syslog, Splunk) also has an `ocsf` key: the Detection Finding of the observation's finding and its incident, or `null` when the observation raised no finding. A strict Elasticsearch mapping must allow this key.
 
+Each record also says who, where and what:
+
+| Field | Value |
+|---|---|
+| `actor` | Who touched a decoy file: the user, the program and its process id. `repeats` instead, for a count of further openings |
+| `planted` | For a stolen password: the host it was read on, and the file |
+| `token` | The label and kind of the canary token or honey account |
+| `finding` | The rule, severity, title and incident, and `alert`: `opened` or `raised` for something new, `repeat` for more of the same |
+
+**Health records.** When a sensor, a decoy or a destination fails, and when it recovers, every record destination gets a line with `"schema": "deceptionfield.health/1"`, queued and retried as findings are. An optional heartbeat lets a SIEM notice that the manager itself is gone. Both are in **Settings, Health and backups**.
+
+**Wazuh.** Rules and an agent configuration are in the repository's `integrations/wazuh`: one alert per incident, and one when a decoy dies. See [Wazuh](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/wazuh.md).
+
 ## The webhook
 
 Each request is a `POST` of the notice as JSON with three headers:
@@ -195,7 +208,7 @@ Open a destination's name to see its delivery log (`/app/destinations/ID`): each
 
 ## Health notices
 
-When a sensor goes silent, a decoy stops serving or a destination fails for longer than the hold (5 minutes by default), the worker sends one notice, and another when it recovers. They go to chat, email and webhook destinations: the organization's by default, the client's too, or none (**Settings, Health and backups, Health notices go to**). A health notice has the shape of an incident notice, with the reference `HEALTH`. It is sent once, outside the delivery queue. PagerDuty, Opsgenie, syslog, Splunk and the PSAs get none. See [Monitoring and Client Portal](Monitoring-and-Client-Portal#health-history-and-health-notices).
+When a sensor goes silent, a decoy stops serving or a destination fails for longer than the hold (5 minutes by default), the worker sends one notice, and another when it recovers. They go to chat, email and webhook destinations: the organization's by default, the client's too, or none (**Settings, Health and backups, Health notices go to**). A health notice has the shape of an incident notice, with the reference `HEALTH`. It is sent once, outside the delivery queue. PagerDuty, Opsgenie and the PSAs get none; syslog, Splunk, Elasticsearch, Sentinel and archive files get [health records](#siem-and-ocsf) instead. See [Monitoring and Client Portal](Monitoring-and-Client-Portal#health-history-and-health-notices).
 
 ## Emailed reports
 

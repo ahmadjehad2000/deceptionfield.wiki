@@ -4,7 +4,7 @@ This page covers what you plant: the decoy plan, network decoys and file decoys 
 
 ## The decoy plan
 
-Each client has a decoy plan: the set of decoys its sensors and agents serve. The onboarding wizard's first step (**Profile and plan**) suggests one from a template for the client's industry, grouped as restricted and public, once the profile is saved.
+Each client has a decoy plan: the set of decoys its sensors and agents serve. The onboarding wizard suggests one from a template for the client's industry and lists it on its Install step, where **Review the decoys** opens it. Later it is under **Decoys, Edit the plan** on the client.
 
 - Until a plan is saved, the plan is the template for the industry. Template text reads like an internal document and holds no real data or working secrets.
 - Every template includes the paths scanners ask web servers for first, `/.env` and `/.git/config`. A plan saved before 0.2.4rc2 keeps its items: add them to it by hand if you want them.
@@ -42,7 +42,7 @@ A sensor or an agent serves the plan's network items over HTTP on port 18721 by 
 
 - The agent answers `GET` and `HEAD` only (405 otherwise, with no event) and also serves TCP banners. Each listener allows at most 256 concurrent connections.
 - The Docker sensor's listeners support `http`, `https`, `tcp` and `ssh`. SSH is relayed to the optional Cowrie decoy in its own isolated network; see [Operations Runbook](Operations-Runbook).
-- Both also serve the 29 protocol decoys (SMB, Remote Desktop, LDAP, SQL Server, databases, the Kubernetes and Docker APIs, mail, printers, medical systems, fake AI model servers and more). An agent running as root or administrator can claim decoy hosts on Linux, macOS and Windows, and every agent can watch for name poisoners: see [Lateral Movement and Research](Lateral-Movement-and-Research).
+- Both also serve the 30 protocol decoys (SMB, Remote Desktop, LDAP, SQL Server, databases, the Kubernetes and Docker APIs, mail, printers, medical systems, fake AI model servers and more). An agent running as root or administrator can claim decoy hosts on Linux, macOS and Windows, and every agent can watch for name poisoners: see [Lateral Movement and Research](Lateral-Movement-and-Research).
 - A `tcp` or `http` listener on an agent can be a tarpit (`tarpit: true`), which holds scanners instead of answering.
 
 What raises a finding:
@@ -66,7 +66,7 @@ A file event carries the actor: the local user, process and pid, as far as the O
 
 A canary token is a URL or a hostname you plant where no agent or decoy listener can go: a wiki page, a password manager entry, a mail folder, a config file on a host you do not manage. When someone requests the URL or resolves the hostname, the manager raises a `canary-token-triggered` finding (high) on the token's client and site.
 
-Create, copy, disable and re-enable tokens in the **Canary tokens** section of the client page. Client admins and organization administrators can manage them.
+Create, copy, disable and re-enable tokens in the **Canary tokens** section of the client's Decoys tab. Client admins and organization administrators can manage them.
 
 **Create token** asks for:
 

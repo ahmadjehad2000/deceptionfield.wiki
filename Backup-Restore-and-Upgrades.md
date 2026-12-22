@@ -103,12 +103,14 @@ The database and the state directories belong together: keep the manager's signi
 
 ## Update an install
 
+The console says when a newer release is out: administrators see its number beside the version in the header, and **Settings, Health and backups, Updates** has the commands. The worker asks GitHub once a day and sends nothing about your install; **Look for new versions** (`[updates] check = false`) turns it off. The console does not upgrade by itself: it has no control of Docker, on purpose.
+
 Read the release's entry in the [changelog](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md) first: it says whether the release changes the database and whether there is anything to do beyond the steps below.
 
 ### With the published image
 
 1. Take a backup (above).
-2. Set `DF_VERSION` in `$DF_HOME/.env` to the new release's image tag, for example `DF_VERSION=0.2.4-rc.2`.
+2. Set `DF_VERSION` in `$DF_HOME/.env` to the new release's image tag, for example `DF_VERSION=0.2.4`.
 3. Pull the image, run `migrate`, and recreate the services:
 
    ```sh
@@ -128,7 +130,7 @@ Read the release's entry in the [changelog](https://github.com/ahmadjehad2000/de
 
    ```sh
    git fetch --tags
-   git checkout v0.2.4-rc.2
+   git checkout v0.2.4
    docker build -t deceptionfield:dev .
    ```
 
@@ -136,7 +138,7 @@ Read the release's entry in the [changelog](https://github.com/ahmadjehad2000/de
 
    ```sh
    docker compose --project-directory "$DF_HOME" stop manager worker
-   docker compose --project-directory "$DF_HOME" -f "$DF_HOME/compose.yaml" \
+   docker compose --project-directory "$DF_HOME" \
      run --rm manager --config /config/manager.toml migrate
    docker compose --project-directory "$DF_HOME" up -d --force-recreate
    ```
@@ -152,6 +154,19 @@ Agents older than 0.2.4 are updated by hand once: stop the agent, replace the bi
 The Docker sensor is updated with its image, not this way.
 
 ## Notes for each upgrade
+
+### 0.2.4rc2 to 0.2.4
+
+0.2.4 is the final release: image tag `0.2.4`, Git tag `v0.2.4`. Nothing your decoys do changes until you set it, except where they answered wrongly. Read the release's [CHANGELOG](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md#upgrading-from-024rc2) first. Then:
+
+1. **Back up**: `docker compose run --rm backup now`.
+2. **Take the deploy files**: run the new `install.sh` again. It changes nothing of yours, names each file that differs and writes the release's beside it as `FILE.new`. Put your own changes in `compose.override.yaml`, which no upgrade touches, then run it with `DF_UPDATE_FILES=1`; it keeps a copy of each file it replaces.
+3. Set `DF_VERSION=0.2.4` in `.env`, then `docker compose pull`, `docker compose run --rm manager --config /config/manager.toml migrate` and `docker compose up -d`. The migrations are 0057, 0058 and 0059. If nothing may go out from this host, put `[updates]` with `check = false` in `manager.toml` first: the worker now asks GitHub once a day for new releases.
+4. **Agents** update themselves within a minute. On each Linux host run `sudo deceptionfield-agent service install` once: see [The Linux service](Deploying-Agents-and-Sensors#the-linux-service).
+5. **SIEM parsers and rules**: records gain `actor`, `planted`, `token`, `repeats` and `finding`; lines of a new kind say when a decoy or sensor dies; a planted credential's title ends with *(stolen from HOST)*.
+6. **MySQL and HL7 decoys answer differently**, and correctly: see the CHANGELOG.
+7. **`healthy` means a report in the last 90 seconds**, and an agent that serves no port counts as an endpoint, so coverage may move.
+8. **An SSH listener in an agent's plan starts serving.** It was refused before.
 
 ### 0.2.4rc1 to 0.2.4rc2
 
@@ -179,7 +194,7 @@ The Docker sensor is updated with its image, not this way.
 
 ### 0.2.3 to 0.2.4rc1
 
-0.2.4rc1 was the first release candidate: image tag `0.2.4-rc.1`, Git tag `v0.2.4-rc.1`, package version `0.2.4rc1`. Read the release's [CHANGELOG](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md#upgrading-from-023) first. To go from 0.2.3 straight to 0.2.4rc2, follow these steps with `DF_VERSION=0.2.4-rc.2` and the 0.2.4rc2 release's files (`migrate` then applies 0035 to 0056), and read [0.2.4rc1 to 0.2.4rc2](#024rc1-to-024rc2) for what changed since. Then:
+0.2.4rc1 was the first release candidate: image tag `0.2.4-rc.1`, Git tag `v0.2.4-rc.1`, package version `0.2.4rc1`. Read the release's [CHANGELOG](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md#upgrading-from-023) first. To go from 0.2.3 straight to 0.2.4rc2, follow these steps with `DF_VERSION=0.2.4` and the 0.2.4rc2 release's files (`migrate` then applies 0035 to 0056), and read [0.2.4rc1 to 0.2.4rc2](#024rc1-to-024rc2) for what changed since. Then:
 
 1. **Decide on research capture first.** After the upgrade every deployment captures for research (user names, passwords encrypted, commands, sessions, kept 30 days) unless you say otherwise. To keep 0.2.3's behaviour, add `[capture]` with `default = "standard"` to `manager/manager.toml` before restarting, or switch single deployments to Standard on the client page afterwards. If you run decoys for clients, check this against your contracts and data-processing terms.
 2. **Every account sets a second factor at its next sign-in**, the administrator included: have an authenticator app or a passkey ready. A locked-out administrator is reset on the host with `mfa-reset USERNAME`.

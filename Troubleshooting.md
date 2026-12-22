@@ -1,6 +1,6 @@
 # Troubleshooting
 
-This page lists symptoms with their cause and fix, built from the failure reasons and states the product reports: installer messages, sign-in and setup, agents and sensors, decoys, canary tokens and reachability, cloud connectors, deliveries, reports and AI summaries. It ends with [what is left before 0.2.4](#before-024).
+This page lists symptoms with their cause and fix, built from the failure reasons and states the product reports: installer messages, sign-in and setup, agents and sensors, decoys, canary tokens and reachability, cloud connectors, deliveries, reports and AI summaries. It ends with [Not yet verified on real systems](#not-yet-verified-on-real-systems).
 
 Reasons shown by the product are fixed sentences. Search this page for the exact text.
 
@@ -60,7 +60,7 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| The Agent choice in the Kit step offers no command | The manager has no agent binaries, or their `SHA256SUMS` is incomplete | Use the published image, which carries them, or build the image with the repository's Dockerfile so the agent directory is complete; or use the Docker sensor |
+| The Agent choice in the Install step offers no command | The manager has no agent binaries, or their `SHA256SUMS` is incomplete | Use the published image, which carries them, or build the image with the repository's Dockerfile so the agent directory is complete; or use the Docker sensor |
 | `already enrolled` (exit 1 from the install command) | The host has an enrolled state directory | Nothing to do. To enrol afresh, stop the agent and use `enroll --force` |
 | `Enrolment token rejected` (403) | The token is unknown, used, exhausted, revoked or expired, or the client is archived. The answer is the same for all | Issue a new token |
 | `Enrolment outside contract` (422) | A malformed request, or a plan the manager cannot build for an agent. The token is left unused | Check the client's plan; retry |
@@ -73,9 +73,10 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | An agent's or sensor's events are refused (422): `An event is dated more than 10 minutes ahead of the manager's clock: check the sensor's clock`, or `more than 90 days ago` | The host's clock is wrong. The manager logs each refusal (`Refused events from sensor NAME: ...`, also in Diagnostics). The agent then sends one event at a time, and discards an event refused three times, reported as loss | Set the host's clock (NTP). The sensor's status shows its clock skew, and its page lists a clock more than 2 minutes off as a problem |
 | The agent refuses its state directory on Windows, naming a path and an owner SID | A file or folder there is owned by another account, or is a reparse point or has more than one hard link | Remove it and enrol again. Run `enroll` and `run` as the same account |
 | The Windows service starts and stops again | The agent exited | Read `agent.log` in the state directory |
-| The trip test stays at waiting | No observation has arrived since the test started: the try path was not requested on port 18721 of the right host, a firewall blocks it, or the agent cannot reach the manager | Request the shown path again; check the firewall and the manager URL |
+| The install screen stays at *Waiting for the agent to connect* | The command failed (its last line says why), or the machine cannot reach the manager or has the wrong time | Fix what the command says, or check the network and the clock. The command works again until a machine has enrolled with it, for 24 hours |
+| It connected, but the test does not pass | No observation has arrived since the test started: the address shown was not opened, a firewall blocks it, or the agent cannot reach the manager | Open the shown address again; check the firewall and the manager URL |
 | Events are dropped and reported as loss | The spool reached 20000 events during a long manager outage, or the manager refuses events because a retention quota is full | Restore the manager; raise the quota or run retention |
-| A sensor shows `stale` or `silent` | Its last report is older than 30 seconds, or older than 15 minutes | Check the host, the agent service and its route to the manager |
+| A sensor shows `stale` or `silent` | Its last report is older than 90 seconds, or older than 15 minutes | Check the host, the agent service and its route to the manager |
 | A remote Docker sensor cannot connect | It connects to the public address, or to the address the kit was requested on. On a loopback install the kit uses `--network host`, which works only on the manager host | Set **Settings, Reachability, Public address** to an address the sensor host can reach, then generate the kit again |
 | An agent's Status tab shows `update-rolled-back` | The agent took an automatic update, the new binary did not sync within 5 minutes or 3 starts, and the agent put its previous binary back. That version is not offered to it again | Read **Last update** on the Status tab for the reason. Replace the binary by hand once the cause is fixed |
 | Agents stay on 0.2.3 after the upgrade | Only agents of 0.2.4 and later update themselves | Replace 0.2.3 agents by hand once; see [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#agents) |
@@ -219,11 +220,11 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 | An MCP client cannot connect | It does not negotiate a protocol revision the server speaks | Use a client that negotiates revision `2025-11-25` or `2025-06-18` through `initialize` |
 | A tool answers `Not allowed` or is missing from `tools/list` | The token's user has no role that may use it | Use an account with the role |
 
-## Before 0.2.4
+## Not yet verified on real systems
 
-No known defect is open. 0.2.4rc2 fixes everything the end-to-end testing of 0.2.4rc1 found, every known issue this wiki listed for it included, and four more defects found by running the real install, backup and restore, Let's Encrypt (against its test server), Suricata, Samba, MISP's library and a self-hosted model in containers.
+No known defect is open. 0.2.4 was upgraded in place from 0.2.4rc2, and every gap an MSSP reported was shown on the old version and closed on the new one.
 
-What is left is checking it on real systems: Let's Encrypt and a Cloudflare tunnel on a public server, agent updates through the Windows service and launchd, decoy hosts on a live LAN, macOS file-open detection, registry breadcrumbs, Microsoft Sentinel in Azure, MISP and firewalls pulling the feeds, a hardware security key, and managers on hosts of their own. The runbooks for a Linux server, Windows, a Mac and Azure are in the repository's [verification.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/verification.md#on-your-own-systems-the-checks-before-024). If something on this page does not match what you see, open an issue.
+Ten checks need systems a container cannot stand in for: Let's Encrypt and a Cloudflare tunnel on a public server, agent updates through the Windows service and launchd, decoy hosts on a live LAN, macOS file-open detection, registry breadcrumbs for real users, Microsoft Sentinel in Azure, MISP and firewalls pulling the feeds, a hardware security key, and managers on hosts of their own. The runbooks are in the repository's [verification.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/verification.md#on-your-own-systems-what-is-not-verified-yet). If something on that list matters to you, try it before you rely on it.
 
 ## Still stuck
 

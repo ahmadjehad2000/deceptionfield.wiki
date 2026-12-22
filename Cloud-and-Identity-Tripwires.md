@@ -29,6 +29,8 @@ A token stores the honey credential's secret (the AWS secret access key, an appl
 
 The connector's own credentials are the opposite case. Typed into the console they are stored encrypted and never shown again; in `manager.toml` they are files, read at each poll. Either way they are sent only to the provider, and never stored in clear, logged, audited or returned by the API.
 
+**Place the key on agents.** With the secret given, **What to plant** on the token's row offers **Place on agents**: the key file goes on the agents you choose, and opening it raises a finding before anyone uses the key. Disabling the token takes the file away.
+
 ## AWS access key
 
 **Create the honey key.** A user with no policy at all, and one access key:
@@ -108,6 +110,8 @@ client = "acme"
 project = "acme-prod-1"
 service_account_file = "secrets/acme-gcp-reader.json"
 ```
+
+Where policy forbids key files and the manager runs on Google Cloud, use `identity = "metadata"` in place of `service_account_file`: the connector then uses the machine's own service account. That is the manager's identity, so give the account that one role; only an MSSP admin can set it. See [Without a key file](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/cloud-tripwires.md#gcp).
 
 ## Entra user
 

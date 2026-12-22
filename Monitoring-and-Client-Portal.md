@@ -35,7 +35,7 @@ Organization administrators also get an Add client button and a Show archived cl
 
 ## The client page
 
-The client page shows the coverage figure and the number of unresolved incidents, a Monitoring link, **Finish setting up** (what the client still lacks), sites, the five most severe unresolved incidents with an All incidents link, a Destinations and routing link, reports (with their email recipients), sensors, agents (with **Update agents automatically** and a link to each agent's page), cloud connectors, canary tokens, **Breadcrumbs**, **What decoys capture**, **Decoy identity**, **Decoy replies**, **Expected sources**, members and invitations, and an Archive control.
+A client is one place with tabs: **Overview** (its five most severe unresolved incidents, expected sources, **Finish setting up**, the coverage figure and how many of its agents and sensors are healthy), **Incidents**, **Monitoring**, **Agents** (agents with **Update agents automatically** and a page each, enrolment tokens, Docker sensors, what decoys capture), **Decoys** (the decoy plan, breadcrumbs, canary tokens, cloud connectors), **Destinations**, and **Settings** (reports with their email recipients, members and invitations, decoy identity, AI, archive). A tab shows what your role can see. Links to a section from before (`#reports`) open its tab.
 
 ## The client monitoring page
 
@@ -56,7 +56,7 @@ A sensor is a Docker sensor or an enrolled agent.
 |---|---|---|
 | `retired` | The sensor was retired or revoked. Checked first, so a retired sensor is never healthy | no |
 | `never` | It has not reported yet | no |
-| `healthy` | Its last report is less than 30 seconds old | no |
+| `healthy` | Its last report is less than 90 seconds old | no |
 | `stale` | Its last report is less than 15 minutes old | yes |
 | `silent` | Its last report is older than that | yes |
 
@@ -165,7 +165,7 @@ The console only hides controls. What keeps a portal user read-only is the API, 
 
 - **Health is live.** Each figure is the state at the moment you ask. The health history records the changes, at most a minute late.
 - **A waiting notice's age is the incident event's time**, not when the notice was queued. A replay of an old notice shows as `backlog` at once.
-- **The thresholds** are 30 seconds and 15 minutes for a sensor's last report, 5 minutes for the oldest waiting delivery, and a 24-hour window for rejections.
+- **The thresholds** are 90 seconds and 15 minutes for a sensor's last report, 5 minutes for the oldest waiting delivery, and a 24-hour window for rejections.
 
 ## See also
 

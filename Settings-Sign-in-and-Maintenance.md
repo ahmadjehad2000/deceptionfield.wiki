@@ -27,7 +27,13 @@ Every local account signs in with a password and a second factor: an authenticat
 - Single sign-on users are exempt: their identity provider asks for its own second factor.
 - API and MCP tokens are unaffected.
 
-**Your account** (the username in the header) lists your factors, adds an authenticator app or a passkey, removes one (never the last) and makes new recovery codes, which it shows once.
+**Your settings** (from your username in the header) are each person's own:
+
+- **Preferences**: time zone, clock, exact or relative times, and the page that opens when you sign in. Records, reports and exports stay in UTC.
+- **Security**: changes your password, which ends your other sessions; lists your factors, adds an authenticator app or a passkey, removes one (never the last) and makes new recovery codes, which it shows once.
+- **API tokens**: make one with an end date, see its last use, revoke it. Making one asks for a recent second factor.
+- **Devices**: where you are signed in; sign out one or all the others. *Password given, no second factor* means that somebody has your password.
+- **Branding** (MSSP admins): the organization's name, colours and logo.
 
 **Settings, Sign-in** lists everyone with access and how many factors each has. An MSSP admin can **Reset second factor** for a lost phone or key: it removes that person's factors and recovery codes and signs them out everywhere, and their next sign-in sets a new factor. An MSSP admin can also **Deactivate** an account other than their own: it is signed out, cannot sign in, and its API tokens stop working; its roles are kept for when it is turned back on with **Activate**. A locked-out administrator is reset from the host: `docker compose run --rm manager --config /config/manager.toml mfa-reset USERNAME`. Single sign-on (OIDC) is set on the same tab.
 
@@ -59,9 +65,9 @@ See [Reachability](https://github.com/ahmadjehad2000/deceptionfield/blob/main/do
 - **Health notices**: a bad state that lasts 5 minutes sends a notice to the organization's chat, email and webhook destinations (or the client's too, or none: **Settings, Health and backups, Health notices go to**), and another when it recovers.
 - **Reports by email**: name an organization email destination in **Settings, Reports**, list up to ten recipients under the client's **Reports, Email**, and each scheduled monthly report arrives as a PDF. See [Reports and Usage](Reports-and-Usage#email).
 
-## Onboarding, one step fewer
+## Onboarding in three steps
 
-The setup wizard has four steps: the mode is chosen with the administrator, who also sets an authenticator app. Client onboarding has four too: the plan opens under the saved profile, and the kit can be skipped. **Finish setting up** on the client page lists what is left (a plan, a reporting sensor, a canary token, alerts, the reachability self-test), each linked to the page that finishes it. See [Getting Started](Getting-Started).
+The setup wizard has four steps: the mode is chosen with the administrator, who also sets an authenticator app. Client onboarding has three: the client, the install and ready. The install screen shows the agent connect and the first test arrive, and can be left for later. **Finish setting up** on the client's Overview lists what is left (a plan, a reporting sensor, a canary token, alerts, the reachability self-test), each linked to the page that finishes it. See [Getting Started](Getting-Started).
 
 ## The older pages are gone
 

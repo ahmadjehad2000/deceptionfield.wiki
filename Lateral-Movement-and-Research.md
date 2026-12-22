@@ -27,9 +27,13 @@ Add one to a plan as a listener with that protocol (`{id: files, protocol: smb, 
 
 See [Protocol decoys](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/protocol-decoys.md).
 
+**SSH.** An agent serves an SSH decoy itself. It records every password tried, the client's version and HASSH and the keys offered, and never lets anyone in; for whole sessions use Cowrie. The host's own sshd usually holds port 22: put the decoy on other addresses (`listen_on`) or another port. See [SSH](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/protocol-decoys.md#ssh).
+
 ## Breadcrumbs
 
 Credential files planted on endpoints by the agent: a FileZilla site, a MySQL option file, an SMB credentials file, a Git credential store, a Redis URL, and `.rdp` connection files. Each points at a protocol decoy, and each copy has its own password. Add them on the client page (**Breadcrumbs**, client admins). Using one raises `breadcrumb-followed` (critical), and the evidence names the host the copy was read on: that host is compromised.
+
+**Where they go.** On every agent, or on the agents or groups you choose, and, for the edits below, in the profiles of the accounts you name or all but those. **Change** on a breadcrumb's row moves it later; only the agents whose files change are touched.
 
 **Edits in each user's profile.** The agent can also add a host entry to `~/.ssh/config`, command lines to bash, zsh and PowerShell history, and PuTTY and WinSCP saved sessions in signed-in users' registry hives. It records each change before making it and takes exactly that out on withdrawal, so a file returns byte for byte to what the user had. Nothing in a file marks the entry as bait.
 
@@ -70,6 +74,10 @@ See [Research capture](https://github.com/ahmadjehad2000/deceptionfield/blob/mai
 When an intruder in a decoy asks it to download something (`wget`, `curl`, a Redis rogue master), the fetch worker fetches the URL through the bundled Tor client, so the intruder's server never sees your address. It keeps the file gzipped and unrun, hashes and types it, and checks it against URLhaus. That raises `payload-retrieved` (high), and an MSSP admin can download the sample. Reverse DNS for source profiles also goes through this Tor client. It is on for new installs (`DF_FETCH=1`) and off on upgrade until you turn it on in **Settings, Payload fetching** and add the `fetch` profile; see [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#023-to-024rc1).
 
 See [Payload fetching](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/payload-fetching.md).
+
+## Several servers on one agent
+
+An agent on a host with several addresses is, by default, the same server on each: the same names, versions, certificates and ports. On the agent's page, **Settings, Servers it pretends to be** makes every address a server of its own, or names the ones you want, each with its own system, versions, names, uptime, keys and certificates. In the manifest, `listen_on` serves a listener on some addresses only, so each server can have other ports. Off until you set it. What still ties them together is the network card and the kernel. See [Several servers on one agent](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/fingerprinting.md#several-servers-on-one-agent).
 
 ## Harder to recognise as decoys
 

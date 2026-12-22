@@ -1,6 +1,6 @@
 # Roadmap
 
-This page lists what is next for Deceptionfield. Everything described in the rest of this wiki is available today; the items here are plans. Signed, published images with a one-line install (0.2.2) and Windows file-open detection (0.2.2) have shipped. 0.2.4rc1 added protocol decoys, breadcrumbs, decoy hosts on every OS and IPv6, name poisoning detection, file tokens, web app traps, research capture, payload fetching, source enrichment, insights, custom detections, playbook packs, packet capture, fingerprint resistance, decoy replies by a self-hosted model, settings in the console, a second factor for every account, reachable tokens with Caddy or a Cloudflare Tunnel, backups and install health, macOS file-open detection, automatic agent updates, health history and notices, emailed reports, pull-only feeds, Microsoft Sentinel, session replay, campaigns, and high-availability and scale guidance. 0.2.4rc2 fixed everything found in 0.2.4rc1 and added no feature. The [changelog](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md) lists every release, and [Troubleshooting](Troubleshooting#before-024) says what is left before 0.2.4.
+This page lists what is next for Deceptionfield. Everything described in the rest of this wiki is available today, in 0.2.4; the items here are plans.
 
 ## What's next
 

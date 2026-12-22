@@ -7,7 +7,7 @@ This page lists every `deceptionfield` command, with a one-line purpose and an e
 On a Compose install the command runs inside a one-off `manager` container:
 
 ```sh
-docker compose --project-directory "$HOME/deceptionfield" -f "$HOME/deceptionfield/compose.yaml" \
+docker compose --project-directory "$HOME/deceptionfield" \
   run --rm manager --config /config/manager.toml setup-code
 ```
 
@@ -15,7 +15,7 @@ To keep the examples short, this page uses a shell function for that prefix:
 
 ```sh
 dfctl() {
-  docker compose --project-directory "$HOME/deceptionfield" -f "$HOME/deceptionfield/compose.yaml" \
+  docker compose --project-directory "$HOME/deceptionfield" \
     run --rm manager --config /config/manager.toml "$@"
 }
 ```
@@ -60,6 +60,7 @@ Things to know:
 | `grant USER --site S --site-role R` | Grant a site role: `viewer`, `analyst`, `engineer` or `operator` | `dfctl grant carol --site acme-hq --site-role analyst` |
 | `revoke-access USER (--org \| --client C \| --site S)` | Remove a tenancy grant. At least one `mssp_admin` must always remain | `dfctl revoke-access bob --client acme` |
 | `user USERNAME SITE ROLE` | Create a user with a site role (`viewer`, `analyst`, `engineer`, `operator`). The password comes from `DF_NEW_PASSWORD` or a prompt. The user adds a second factor at their first sign-in | `dfctl user dave acme-hq viewer` (interactive prompt), or pass `-e DF_NEW_PASSWORD` to `run` |
+| `passwd USERNAME` | Set an account's password (from `DF_NEW_PASSWORD` or a prompt) and end all its sessions. Its second factor stays | `dfctl passwd alice` |
 | `quota SITE MAX_OBSERVATIONS` | Set a site's observation ceiling (a positive number) | `dfctl quota acme-hq 500000` |
 | `retention SITE DAYS [--execute]` | Preview retention for a site; with `--execute`, run it. `DAYS` is 1 to 36500 | `dfctl retention acme-hq 90` |
 
@@ -75,6 +76,7 @@ In MSSP mode, create each site under its client before you enrol into it. `enrol
 | `rotate NAME --out FILE` | Replace a sensor's key and write the new one to a new file | As `enroll`, with `rotate acme-hq-web1 --out /out/acme-hq-web1.key` |
 | `revoke NAME` | Replace a sensor's credential with one nobody holds, so its next request is refused. It does not retire the sensor | `dfctl revoke acme-hq-web1` |
 | `retire NAME` | Retire a sensor: the manager sends it a null manifest and it stops serving | `dfctl retire acme-hq-web1` |
+| `sensors list [--client C] [--json]` | One line per sensor and agent: name, client, site, group, state, mode, last report, version | `dfctl sensors list --client acme` |
 | `reset NAME` | Request a reset of a sensor (raises its generation) | `dfctl reset acme-hq-web1` |
 | `rollback NAME REVISION` | Point a sensor back at an earlier placement revision | `dfctl rollback acme-hq-web1 12` |
 | `status NAME` | Print a sensor's desired revision, retired flag, generation, last report time and last report as JSON | `dfctl status acme-hq-web1` |
@@ -88,7 +90,7 @@ In MSSP mode, create each site under its client before you enrol into it. `enrol
 The commands that read a file need that file inside the container. Mount its directory read-only, for example:
 
 ```sh
-docker compose --project-directory "$HOME/deceptionfield" -f "$HOME/deceptionfield/compose.yaml" \
+docker compose --project-directory "$HOME/deceptionfield" \
   run --rm -v "$PWD:/work:ro" manager --config /config/manager.toml validate /work/workspace.yaml
 ```
 
@@ -163,13 +165,13 @@ The agent is its own binary, `deceptionfield-agent`, on each endpoint.
 
 | Command | Purpose |
 |---|---|
-| `deceptionfield-agent enroll --manager URL --token TOKEN [--dir DIR] [--bind ADDR] [--force]` | Enrol with the manager. Prefer `DF_ENROLL_TOKEN` in the environment to `--token` |
+| `deceptionfield-agent enroll --manager URL --token TOKEN [--dir DIR] [--bind ADDR] [--ca-file PEM] [--force]` | Enrol with the manager. Prefer `DF_ENROLL_TOKEN` in the environment to `--token` |
 | `deceptionfield-agent run [--dir DIR]` | Run the agent. It updates itself from its manager unless updates are off; see [Deploying Agents and Sensors](Deploying-Agents-and-Sensors#automatic-updates) |
 | `deceptionfield-agent version` | Print the version |
 | `deceptionfield-agent capture check` | Print the packet capture backend this host offers, as JSON; exit 1 when none is available. See [Packet Capture](Packet-Capture) |
 | `deceptionfield-agent decoys [--bind ADDR]` | Serve protocol decoys from plans read on standard input. The Docker sensor runs this from its image; you do not run it by hand |
-| `deceptionfield-agent service install [--dir DIR]` | Windows: register or update the `DeceptionfieldAgent` service |
-| `deceptionfield-agent service start` / `stop` / `uninstall` | Windows: start, stop or remove the service |
+| `deceptionfield-agent service install [--dir DIR]` | Windows and Linux: register or update the service. On Linux also `--profiles` and `--unconfined` |
+| `deceptionfield-agent service start` / `stop` / `uninstall` | Windows and Linux: start, stop or remove the service |
 
 See [Deploying Agents and Sensors](Deploying-Agents-and-Sensors).
 

@@ -64,7 +64,7 @@ At least one `mssp_admin` must always remain.
 | Replay a rejected notice | yes | no | own clients' destinations | no | no |
 | Replay a rejected observation record | yes | no | yes | no | operator of the site |
 | Create and revoke their own API tokens | yes | yes | yes | yes | yes |
-| Manage their own second factors (**Your account**) | yes | yes | yes | yes | yes |
+| Manage their own settings, second factors, API tokens and devices (**Your settings**) | yes | yes | yes | yes | yes |
 
 The console only hides controls. What enforces a role is the API, which refuses the call.
 

@@ -7,13 +7,13 @@ This page covers how decoys get onto a client's network and endpoints: the Go ag
 | | Agent (`deceptionfield-agent`) | Docker sensor |
 |---|---|---|
 | What it is | One static Go binary for Windows, Linux and macOS | The Python sensor, run as a container |
-| Network decoys | HTTP documents, TCP banners and the 29 protocol decoys, on any port it can bind | HTTP, HTTPS and TCP, the protocol decoys (through the agent's engine in its image) on ports from 1024, plus SSH relayed to the optional Cowrie decoy |
+| Network decoys | HTTP documents, TCP banners and the 30 protocol decoys, on any port it can bind | HTTP, HTTPS and TCP, the protocol decoys (through the agent's engine in its image) on ports from 1024, plus SSH relayed to the optional Cowrie decoy |
 | Decoy hosts | Yes, as root (Linux, macOS) or administrator (Windows) | No |
 | The poison watch (name poisoning detection) | Yes, every agent | No |
 | Breadcrumbs and decoy files on the host | Yes (endpoint mode) | No |
 | Tarpits, packet capture, automatic updates | Yes | No |
 | How it joins | An enrolment token, redeemed once per machine | A deployment kit with `sensor.toml` and `sensor.key` |
-| Where it is listed | The client page's Agents table, with version, OS, mode and capabilities | The client page's Sensors list |
+| Where it is listed | The client's Agents tab, with version, OS, mode and capabilities | The same tab, under Sensors |
 
 The agent is the recommended choice in the onboarding wizard. The Docker sensor is the only way to serve SSH decoys (Cowrie). An enrolled agent counts as a live sensor. Protocol decoys, decoy hosts and the poison watch are on [Lateral Movement and Research](Lateral-Movement-and-Research).
 
@@ -31,15 +31,15 @@ An agent joins with an enrolment token. The token starts with `dfe_`; the manage
 `expired` is worked out when tokens are listed, for an unused or active token past its expiry.
 
 - Each enrolment takes one use under a row lock, so two machines racing for the last use cannot both enrol.
-- The client page's token table shows each token's kind, uses (`3 / 100`) and state, never the token.
+- The token table on the client's Agents tab shows each token's kind, uses (`3 / 100`) and state, never the token.
 - Revoke an unused or active token there when a rollout is done, or as soon as a script may have leaked. Machines already enrolled keep their own credentials; revoking only stops new enrolments.
 - Issue and redemption are audited as `enrollment.issue` and `enrollment.redeem`, with the token's id and use count, never the token.
 
-Client admins and organization administrators issue tokens: in the onboarding wizard's Kit step, or with `POST /api/v1/clients/{slug}/enrollment-tokens`.
+Client admins and organization administrators issue tokens: in the onboarding wizard's Install step, or with `POST /api/v1/clients/{slug}/enrollment-tokens`.
 
 ## Install one machine from the console
 
-In the onboarding wizard's Kit step (or later from the client page) choose **Agent**, then **Generate install command**. The console issues a single token and shows one command per OS in tabs.
+In the onboarding wizard's Install step choose **Agent**, then **Get the install command**. The console issues a single token and shows one command per OS in tabs. The same screen then says when the machine has connected, shows the address to open to test it, and says when that request has arrived. For another machine of the same client, open the wizard again (`/app/clients/SLUG/onboard`).
 
 | OS | Command | Supervisor | Run as |
 |---|---|---|---|
@@ -61,6 +61,8 @@ Notes:
 - Going Back and then forward in the wizard issues a new token; the earlier one stays unused until it expires or is revoked.
 - The agent enrols against the public address (**Settings, Reachability**), or the address of the request. Use an `https://` manager URL: over plain `http://` the enrolment token and the sensor credential cross the network in clear text.
 - On macOS, grant the agent Full Disk Access for open detection (see below); the install command reminds you.
+- **What it starts with** (the line with **Change** on the Install step): the client's plan, nothing (no port opens, no file is written until you aim something at it), or a manifest of its own; and the group its agents join, which bait can be aimed at.
+- Set these before the command: `DF_AGENT_BIND` (the one address the decoys listen on), `DF_AGENT_CA_FILE` (a private certificate authority, on Linux and macOS), `DF_AGENT_NAME` (a name of your own for the program, its service and folders), and on Linux `DF_AGENT_PROFILES=1` (bait in users' home folders) or `DF_AGENT_UNCONFINED=1`. See [Install options](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/agent.md#install-from-the-console).
 - Windows Defender Firewall blocks inbound connections to a new listener by default. Allow inbound TCP on the decoy ports (18721 for the default plan) for `deceptionfield-agent.exe`, or the decoys are never reached.
 
 Enrolment creates a sensor named after the host (lowercased, non-alphanumerics become `-`, at most 50 characters, a numeric suffix on collision) and applies the client's saved plan, which includes an HTTP listener on port 18721.
@@ -74,6 +76,16 @@ deceptionfield-agent version
 ```
 
 Prefer the environment variable `DF_ENROLL_TOKEN` to `--token`: a command-line argument is visible in process lists, shell history and RMM job logs. `enroll` refuses a directory that is already enrolled unless you pass `--force`; with `--force` the old spool is set aside and the old sensor stays active on the manager until you retire it or revoke its credential.
+
+### The Linux service
+
+The agent's systemd service may do what its decoys need and nothing else: four capabilities, a host that is read-only to it but for its own folders and the decoy files, bounded system calls, memory and tasks. `systemd-analyze security` rates it 2.9; before 0.2.4 it ran as root without limits, 9.6.
+
+- **A host enrolled before 0.2.4** updates its program by itself but not its service: run `sudo deceptionfield-agent service install` there once. The agent page's **Service** row shows which hosts still run without limits.
+- **Bait in users' home folders** (shell history, SSH configs) needs `service install --profiles`. A host that has such bait already keeps that right.
+- `deceptionfield-agent service start`, `stop` and `uninstall` work as on Windows.
+
+See [The Linux service](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/agent.md#the-linux-service).
 
 ### The Windows service
 
@@ -100,7 +112,7 @@ It holds `agent.json`, `credential`, `desired.json` (the cached plan), `spool/`,
 
 ## Deploy with an RMM
 
-In the Kit step choose **Deploy with your RMM**, then the site, the RMM, the OS, the number of uses and the expiry, and **Generate script**. The console shows the script (copy or download), the token in its own box for RMMs that read it from a variable, and the steps for that RMM. The script embeds the token, so treat the file as a secret.
+In the Install step choose **Your RMM**, then the site, the RMM, the OS, the number of uses and the expiry, and **Get the script**. The console shows the script (copy or download), the token in its own box for RMMs that read it from a variable, and the steps for that RMM. The script embeds the token, so treat the file as a secret.
 
 | RMM | Windows | macOS | Linux | Token from |
 |---|---|---|---|---|
@@ -127,7 +139,7 @@ Roll out in stages: run the script on one machine first and read its output in t
 
 ## Deploy a Docker sensor
 
-In the Kit step choose **Docker sensor**. The console generates a deployment kit: `sensor.toml`, `sensor.key` and the command to run on the sensor host.
+In the Install step choose **Docker sensor**. The console generates a deployment kit: `sensor.toml`, `sensor.key` and the command to run on the sensor host.
 
 1. Save both files in a directory named `sensor` and run the command from its parent on the sensor host.
 2. Request the try path on port 18721.
@@ -140,7 +152,7 @@ In the Kit step choose **Docker sensor**. The console generates a deployment kit
 
 Besides network listeners, the agent places decoy files on the host. It detects changes, renames and deletions on every platform, and opens on Linux, Windows and macOS. It can also plant [breadcrumbs](Lateral-Movement-and-Research#breadcrumbs): credential files and edits in users' profiles that lead to a protocol decoy.
 
-A decoy file is a plan item with a file name, a location and text. Add one in the plan (the onboarding wizard's **Profile and plan** step) with **Add decoy file**. A plan holds at most 20 items.
+A decoy file is a plan item with a file name, a location and text. Add one in the plan (**Edit the plan** on the client's Decoys tab) with **Add a decoy file**. A plan holds at most 20 items.
 
 | Location | Linux | macOS | Windows |
 |---|---|---|---|
@@ -209,8 +221,8 @@ Updates are on by default. **Settings, Agents, Update agents automatically** tur
 
 | Action | Where | Effect |
 |---|---|---|
-| Revoke an enrolment token | Client page, token table | Stops new enrolments. Enrolled machines are unaffected |
-| Revoke an agent | Client page, Agents table (asks for confirmation) | Replaces its credential so its next sync is refused with 403, and retires the sensor, so it leaves the live Agents table |
+| Revoke an enrolment token | Client, Agents tab, token table | Stops new enrolments. Enrolled machines are unaffected |
+| Revoke an agent | Client, Agents tab (asks for confirmation) | Replaces its credential so its next sync is refused with 403, and retires the sensor, so it leaves the live Agents table |
 | Revoke a sensor over the API | `POST /api/v1/sensors/{name}/revoke` | The same: new credential and retired, in one transaction |
 | Retire a sensor on the host | `deceptionfield retire NAME` | The manager sends a null manifest, which stops serving |
 | Rotate or revoke a sensor key on the host | `deceptionfield rotate NAME --out FILE`, `deceptionfield revoke NAME` | Credential only; the sensor is not retired |

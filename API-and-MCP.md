@@ -17,7 +17,7 @@ The manager serves a versioned REST API under `/api/v1/`. The OpenAPI schema is 
 
 - A token is shown once, when created. Only a SHA-256 digest is stored, so a lost token cannot be recovered: revoke it and make another.
 - Expiry is 1 to 365 days, or never (omit `expires_days`).
-- Creating a token (`POST /api/v1/me/tokens`) and revoking one (`DELETE /api/v1/me/tokens/{token_id}`) need a browser session, so a full sign-in with the second factor. A token cannot create or delete tokens.
+- Creating a token (`POST /api/v1/me/tokens`) and revoking one (`DELETE /api/v1/me/tokens/{token_id}`) need a browser session, so a full sign-in with the second factor; creating one needs that factor given in the last 15 minutes. A token cannot create or delete tokens.
 - API tokens are not affected by the second factor: they are scoped credentials of their own.
 - A **feed token** (made in **Settings, Threat intel, Feed tokens**) reads the pull-only feeds and nothing else.
 - An invalid, revoked or expired Bearer token always gets 401, even if a session cookie is also sent.
@@ -64,7 +64,7 @@ Incident lists are ordered by severity, then last seen. Both can change while yo
 
 | Group | Routes | Notes |
 |---|---|---|
-| Me | `GET /api/v1/me`, `GET`/`POST /api/v1/me/tokens`, `DELETE /api/v1/me/tokens/{token_id}` | Your roles, the `portal` flag, your tokens |
+| Me | `GET /api/v1/me`, `GET`/`PATCH /api/v1/me/preferences`, `GET /api/v1/me/sessions`, `DELETE .../sessions/{session_id}`, `POST .../sessions/end-others`, `GET`/`POST /api/v1/me/tokens`, `DELETE /api/v1/me/tokens/{token_id}` | Your roles, the version, the `portal` flag, your preferences, devices and tokens |
 | Second factors | `GET /api/v1/me/mfa`, `POST .../mfa/app`, `.../mfa/app/confirm`, `.../mfa/passkey/options`, `.../mfa/passkey`, `DELETE .../mfa/{factor_id}`, `POST .../mfa/recovery-codes`, `POST .../mfa/step-up`, `.../mfa/step-up/options`; `GET /api/v1/users`, `POST /api/v1/users/{username}/mfa/reset`, `.../deactivate`, `.../activate` | Session only for every change. `step-up` renews the 15 minutes in which install settings can change. `users`, the reset, deactivate and activate are for MSSP admins |
 | First-run setup | `GET /api/v1/setup`, `POST /api/v1/setup/admin/app`, `POST /api/v1/setup/admin`, `POST /api/v1/setup/complete` | The setup code is the secret; `setup/admin` also takes the authenticator code (`mfa_code`). The `POST` routes return 404 once setup is complete |
 | Organization | `GET`/`PATCH /api/v1/org`, `GET /api/v1/branding` | Organization administrator; branding is public |

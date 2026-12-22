@@ -108,14 +108,14 @@ On an endpoint, the Windows agent service writes `agent.log` in its state direct
 Only while no organization administrator exists:
 
 ```sh
-docker compose --project-directory "$DF_HOME" -f "$DF_HOME/compose.yaml" \
+docker compose --project-directory "$DF_HOME" \
   run --rm manager --config /config/manager.toml setup-code
 ```
 
 The code is valid for 24 hours, works once and replaces any earlier code. The command refuses once an administrator exists or setup is complete. If you are locked out after that, grant the role to an existing user on the host instead:
 
 ```sh
-docker compose --project-directory "$DF_HOME" -f "$DF_HOME/compose.yaml" \
+docker compose --project-directory "$DF_HOME" \
   run --rm manager --config /config/manager.toml grant USER --org-role mssp_admin
 ```
 
@@ -124,7 +124,7 @@ docker compose --project-directory "$DF_HOME" -f "$DF_HOME/compose.yaml" \
 Every local account signs in with a second factor. When someone loses theirs, an MSSP admin uses **Settings, Sign-in, Reset second factor**. When no administrator can sign in, reset one on the host:
 
 ```sh
-docker compose --project-directory "$DF_HOME" -f "$DF_HOME/compose.yaml" \
+docker compose --project-directory "$DF_HOME" \
   run --rm manager --config /config/manager.toml mfa-reset USERNAME
 ```
 
@@ -230,7 +230,7 @@ Tokens and agents must reach the manager at a public address. The default instal
 **Caddy, on a new install.** Point an A or AAAA record at the host, open ports 80 and 443 to it, then:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ahmadjehad2000/deceptionfield/v0.2.4-rc.2/install.sh | DF_PUBLIC_HOST=df.example.com sh
+curl -fsSL https://raw.githubusercontent.com/ahmadjehad2000/deceptionfield/v0.2.4/install.sh | DF_PUBLIC_HOST=df.example.com sh
 ```
 
 **Caddy, on an existing install.** Take `compose.yaml` and the `caddy/` folder from the release's `deploy/` into `$DF_HOME`, add `DF_ENTRY=caddy`, `DF_PUBLIC_HOST=df.example.com` and `public` in `COMPOSE_PROFILES` to `.env`, set the public address in **Settings, Reachability**, then `docker compose --project-directory "$DF_HOME" up -d`.
@@ -252,7 +252,7 @@ A token hit through Caddy or the tunnel is credited to the caller: both are trus
 | The database | `docker compose --project-directory "$DF_HOME" ps postgres` | Healthy (its healthcheck runs `pg_isready`) |
 | Services | `docker compose --project-directory "$DF_HOME" ps` | Every expected service is running |
 | The bundled sensor | Open `http://127.0.0.1:19721/build-inventory` | The request appears as an observation in the console |
-| Sensors and agents | The client monitoring page | `healthy`: last report under 30 seconds old |
+| Sensors and agents | The client monitoring page | `healthy`: last report under 90 seconds old |
 | Deliveries | The client monitoring page, Delivery table | Not `failing` or `backlog` |
 | A destination | **Send test** on the destinations page | `Test delivered`, or `Access confirmed` for a PSA |
 | Cloud connectors | The client page | OK |

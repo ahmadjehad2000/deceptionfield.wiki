@@ -14,10 +14,10 @@ You need:
 ## 1. Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ahmadjehad2000/deceptionfield/v0.2.4-rc.2/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ahmadjehad2000/deceptionfield/v0.2.4/install.sh | sh
 ```
 
-The URL names the release tag, so the script, the Compose files it downloads and the image it pulls (`ghcr.io/ahmadjehad2000/deceptionfield:0.2.4-rc.2`, linux/amd64 and linux/arm64) are all the same version. Nothing is built on your host. The image carries the agent for Windows, Linux and macOS, so the manager hands out agents by itself. 0.2.4rc2 is a release candidate (tag `v0.2.4-rc.2`); the [releases page](https://github.com/ahmadjehad2000/deceptionfield/releases) names the latest release. No known defect is open; see [Before 0.2.4](Troubleshooting#before-024) for what is still being checked on real systems.
+The URL names the release tag, so the script, the Compose files it downloads and the image it pulls (`ghcr.io/ahmadjehad2000/deceptionfield:0.2.4`, linux/amd64 and linux/arm64) are all the same version. Nothing is built on your host. The image carries the agent for Windows, Linux and macOS, so the manager hands out agents by itself. 0.2.4 is the final release (tag `v0.2.4`); the [releases page](https://github.com/ahmadjehad2000/deceptionfield/releases) names the latest release. No known defect is open; see [Not yet verified on real systems](Troubleshooting#not-yet-verified-on-real-systems) for what is still being checked on real systems.
 
 **The signature check.** The image is signed by the repository's release workflow. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the installer checks the signature of the exact digest it pulled and installs nothing if the check fails. Without cosign it goes on and prints a line starting `NOT VERIFIED`. To refuse an unverified install, pipe to `DF_VERIFY=1 sh` instead of `sh`.
 
@@ -85,7 +85,7 @@ Open http://127.0.0.1:19720/app/setup and enter this setup code: <code>
 - Running the installer again on a finished install never prints a code. It prints the command that issues a new one:
 
 ```sh
-docker compose --project-directory "$HOME/deceptionfield" -f "$HOME/deceptionfield/compose.yaml" \
+docker compose --project-directory "$HOME/deceptionfield" \
   run --rm manager --config /config/manager.toml setup-code
 ```
 
@@ -108,18 +108,17 @@ After setup, the console is at `/app/`. Signing in has two steps: your password 
 
 ## 4. Onboard a first client
 
-The onboarding wizard is at `/app/clients/new` (organization administrators only) and can be resumed at `/app/clients/SLUG/onboard`. It has four steps.
+The onboarding wizard is at `/app/clients/new` (organization administrators only) and can be resumed at `/app/clients/SLUG/onboard`. It has three steps.
 
 | Step | What happens |
 |---|---|
-| **Profile and plan** | Name, slug (fixed once created), industry, size, the environment surfaces and whether decoys may answer with a self-hosted model. Saving them opens the plan below: a suggested set of decoy documents for the industry, grouped as restricted and public. Edit titles and text, remove items, or use **Add decoy file** for a file placed on hosts that run the agent. Saving a plan deploys nothing |
-| **Kit** | Choose how to deploy: **Agent** (recommended), **Deploy with your RMM**, or **Docker sensor**; or **Skip** to deploy later from the client page. See [Deploying Agents and Sensors](Deploying-Agents-and-Sensors) |
-| **Trip test** | Request the shown try path on port 18721 of the sensor host. The page checks every 3 seconds for an observation received since the test started. You can skip it |
-| **Done** | A summary with the share of surfaces supported (or Not deployed) and a link to the client |
+| **Client** | Name, industry, size and, optionally, what they use. The industry chooses the decoys to start with. The identifier is made from the name; **Change identifier** if you want another, because it is fixed once created |
+| **Install** | The screen lists the decoys the machine will get (**Review the decoys** to change them) and three ways to install: **Agent**, **Your RMM** or **Docker sensor**. Get the command and run it. The same screen says when the machine has connected, shows the address to open from another machine, and says when that test has arrived. **Install later** leaves it for another day. See [Deploying Agents and Sensors](Deploying-Agents-and-Sensors) |
+| **Ready** | How far it is proven, what is worth doing next, and links to the client, to add another and to invite someone from it |
 
-Either secret generated in the Kit step (the enrolment token or the sensor key) is shown once and held only in memory for that visit.
+Either secret generated in the Install step (the enrolment token or the sensor key) is shown once and held only in memory for that visit.
 
-The client page shows a Continue setup link while the client has no live sensor. Below it, **Finish setting up** lists what the client still lacks, each linked to the page that finishes it: a saved plan, a sensor or agent that reported, a planted canary token, alerts that reach someone, and a passed reachability self-test. It disappears once all are done.
+The client's Overview shows **Continue setup** while the client has no live sensor. Beside its incidents, **Finish setting up** lists what the client still lacks, each linked to the page that finishes it: a saved plan, a sensor or agent that reported, a planted canary token, alerts that reach someone, and a passed reachability self-test. It disappears once all are done.
 
 ## 5. See a first detection
 
@@ -129,7 +128,7 @@ The installer's sample workspace already places a decoy on the bundled sensor. O
 http://127.0.0.1:19721/build-inventory
 ```
 
-The request appears as an observation in the console. For a client you onboarded yourself, the Trip test step does the same thing against that client's own sensor or agent.
+The request appears as an observation in the console. For a client you onboarded yourself, the Install step does the same thing against that client's own sensor or agent.
 
 When a decoy placed for a restricted audience is retrieved, the manager raises a finding and groups it into an incident. Open Incidents in the header to see it, with its playbook explanation. See [Incidents and Response](Incidents-and-Response).
 
