@@ -151,6 +151,7 @@ Each record also says who, where and what:
 |---|---|
 | `actor` | Who touched a decoy file: the user, the program and its process id. `repeats` instead, for a count of further openings |
 | `planted` | For a stolen password: the host it was read on, and the file |
+| `decoy` | For a decoy file: its title, its name, and where it was put |
 | `token` | The label and kind of the canary token or honey account |
 | `finding` | The rule, severity, title and incident, and `alert`: `opened` or `raised` for something new, `repeat` for more of the same |
 

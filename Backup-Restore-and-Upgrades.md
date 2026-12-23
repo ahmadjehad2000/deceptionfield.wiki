@@ -103,7 +103,7 @@ The database and the state directories belong together: keep the manager's signi
 
 ## Update an install
 
-The console says when a newer release is out: administrators see its number beside the version in the header, and **Settings, Health and backups, Updates** has the commands. The worker asks GitHub once a day and sends nothing about your install; **Look for new versions** (`[updates] check = false`) turns it off. The console does not upgrade by itself: it has no control of Docker, on purpose.
+The console says when a newer release is out: administrators see its number beside the version in the header, and **Settings, Health and backups, Updates** has the commands. The worker asks GitHub once a day and sends nothing about your install; **Look for new versions** (`[updates] check = false`) turns it off, and **Where to look for new versions** asks a copy on your own network instead. The console does not upgrade by itself: it has no control of Docker, on purpose.
 
 Read the release's entry in the [changelog](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md) first: it says whether the release changes the database and whether there is anything to do beyond the steps below.
 
@@ -151,9 +151,21 @@ From 0.2.4 on, agents update themselves to the version their manager bundles: an
 
 Agents older than 0.2.4 are updated by hand once: stop the agent, replace the binary, start it. The agent keeps its state and its enrolment. On Windows: `Stop-Service DeceptionfieldAgent`, replace `deceptionfield-agent.exe` in its folder (`%ProgramFiles%\Deceptionfield` by default), `Start-Service DeceptionfieldAgent`.
 
+A rebuilt release of the same version is not offered to agents: replace those by hand in the same way.
+
 The Docker sensor is updated with its image, not this way.
 
 ## Notes for each upgrade
+
+### The first build of 0.2.4 to the second
+
+0.2.4 was published a second time under the same number. **Settings, Health and backups, Updates** shows the build you run. It names the person and the file in a file alert, stops decoys calling their Windows domain `DEFAULT`, lets you choose a server's system and a bait key's folder, and holds 128 decoys on one agent ([CHANGELOG](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md#the-second-build-of-024)).
+
+1. **Back up**: `docker compose run --rm backup now`.
+2. `docker compose pull`, `docker compose run --rm manager --config /config/manager.toml migrate` (0060, which only keeps the domain your decoys claim), `docker compose up -d`.
+3. **Replace each agent by hand**: they take an update only when its version is higher.
+4. If **Decoy identity** on a client's page says that the domain is `DEFAULT`, type your own.
+5. A SIEM rule that matches the exact title of a file finding needs a change: it now ends with the file's name.
 
 ### 0.2.4rc2 to 0.2.4
 
@@ -161,7 +173,7 @@ The Docker sensor is updated with its image, not this way.
 
 1. **Back up**: `docker compose run --rm backup now`.
 2. **Take the deploy files**: run the new `install.sh` again. It changes nothing of yours, names each file that differs and writes the release's beside it as `FILE.new`. Put your own changes in `compose.override.yaml`, which no upgrade touches, then run it with `DF_UPDATE_FILES=1`; it keeps a copy of each file it replaces.
-3. Set `DF_VERSION=0.2.4` in `.env`, then `docker compose pull`, `docker compose run --rm manager --config /config/manager.toml migrate` and `docker compose up -d`. The migrations are 0057, 0058 and 0059. If nothing may go out from this host, put `[updates]` with `check = false` in `manager.toml` first: the worker now asks GitHub once a day for new releases.
+3. Set `DF_VERSION=0.2.4` in `.env`, then `docker compose pull`, `docker compose run --rm manager --config /config/manager.toml migrate` and `docker compose up -d`. The migrations are 0057 to 0060. If nothing may go out from this host, put `[updates]` with `check = false` in `manager.toml` first: the worker now asks GitHub once a day for new releases.
 4. **Agents** update themselves within a minute. On each Linux host run `sudo deceptionfield-agent service install` once: see [The Linux service](Deploying-Agents-and-Sensors#the-linux-service).
 5. **SIEM parsers and rules**: records gain `actor`, `planted`, `token`, `repeats` and `finding`; lines of a new kind say when a decoy or sensor dies; a planted credential's title ends with *(stolen from HOST)*.
 6. **MySQL and HL7 decoys answer differently**, and correctly: see the CHANGELOG.

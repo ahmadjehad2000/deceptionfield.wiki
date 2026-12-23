@@ -77,7 +77,7 @@ See [Payload fetching](https://github.com/ahmadjehad2000/deceptionfield/blob/mai
 
 ## Several servers on one agent
 
-An agent on a host with several addresses is, by default, the same server on each: the same names, versions, certificates and ports. On the agent's page, **Settings, Servers it pretends to be** makes every address a server of its own, or names the ones you want, each with its own system, versions, names, uptime, keys and certificates. In the manifest, `listen_on` serves a listener on some addresses only, so each server can have other ports. Off until you set it. What still ties them together is the network card and the kernel. See [Several servers on one agent](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/fingerprinting.md#several-servers-on-one-agent).
+An agent on a host with several addresses is, by default, the same server on each: the same names, versions, certificates and ports. On the agent's page, **Settings, Servers it pretends to be** makes every address a server of its own, or names the ones you want, each with its own system (Windows Server 2016 to 2022, Ubuntu, Debian or Rocky, or a drawn one), versions, names, uptime, keys and certificates. In the manifest, `listen_on` serves a listener on some addresses only, so each server can have other ports. Off until you set it. What still ties them together is the network card and the kernel. See [Several servers on one agent](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/fingerprinting.md#several-servers-on-one-agent).
 
 ## Harder to recognise as decoys
 

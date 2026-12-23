@@ -60,7 +60,7 @@ Advanced placements (several listeners, protocol decoys, expiry, exceptions) are
 
 An agent in endpoint mode places the plan's decoy files on the host. It reports changes, renames and deletions on every platform (`decoy-drift`, critical), and opens on Linux, Windows and macOS 13 or later (`restricted-file-opened`, high). It can also plant [breadcrumbs](Lateral-Movement-and-Research#breadcrumbs) that lead to a protocol decoy. Locations, per-OS capabilities and what the agent changes on Windows are in [Deploying Agents and Sensors](Deploying-Agents-and-Sensors).
 
-A file event carries the actor: the local user, process and pid, as far as the OS reports them. It never contains file contents.
+A file event carries the actor: the local user, process and pid, as far as the OS reports them; on Linux that includes people of LDAP, Active Directory and Google OS Login. The alert names the file too. It never contains file contents.
 
 ## Canary tokens
 
