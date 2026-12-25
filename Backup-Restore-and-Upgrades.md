@@ -110,7 +110,7 @@ Read the release's entry in the [changelog](https://github.com/ahmadjehad2000/de
 ### With the published image
 
 1. Take a backup (above).
-2. Set `DF_VERSION` in `$DF_HOME/.env` to the new release's image tag, for example `DF_VERSION=0.2.4`.
+2. Set `DF_VERSION` in `$DF_HOME/.env` to the new release's image tag, for example `DF_VERSION=0.2.5`.
 3. Pull the image, run `migrate`, and recreate the services:
 
    ```sh
@@ -130,7 +130,7 @@ Read the release's entry in the [changelog](https://github.com/ahmadjehad2000/de
 
    ```sh
    git fetch --tags
-   git checkout v0.2.4
+   git checkout v0.2.5
    docker build -t deceptionfield:dev .
    ```
 
@@ -156,6 +156,19 @@ A rebuilt release of the same version is not offered to agents: replace those by
 The Docker sensor is updated with its image, not this way.
 
 ## Notes for each upgrade
+
+### 0.2.4 to 0.2.5
+
+From either build of 0.2.4. Your decoys go on as they are. The [CHANGELOG](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md#upgrading-from-024) has the whole list.
+
+1. **Decide about old hits first.** A site or client at its limit now forgets the least important hits by itself, from the first new one on. If you must keep everything, raise the limit or send the hits to a SIEM or an archive before you upgrade.
+2. **Back up**: `docker compose run --rm backup now`.
+3. Run the new `install.sh` again for the deploy files, set `DF_VERSION=0.2.5` in `.env`, then `docker compose pull`, `docker compose run --rm manager --config /config/manager.toml migrate` (0061 and 0062) and `docker compose up -d`.
+4. **Agents** of either build update themselves within a minute, unless updates are off.
+5. **A clean-up job of your own** can go: set the same days as **How long hits are kept** on the client's Settings tab, wait a day, compare, then remove it.
+6. **Off until you turn it on**: reach checks by schedule, passwords planted at other clients, keeping hits for a number of days.
+
+**Rolling back**: first disable bait secrets and buckets and take `https` listeners out of agents' plans, which 0.2.4 does not know. Then restore the backup with `DF_VERSION=0.2.4`. Agents can stay at 0.2.5.
 
 ### The first build of 0.2.4 to the second
 

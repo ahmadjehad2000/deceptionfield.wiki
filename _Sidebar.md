@@ -1,4 +1,4 @@
-**[Home](Home)** · [New in 0.2.4](Home#new-in-024)
+**[Home](Home)** · [New in 0.2.5](Home#new-in-025)
 
 **Administrator guide**
 

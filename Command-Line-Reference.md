@@ -62,6 +62,8 @@ Things to know:
 | `user USERNAME SITE ROLE` | Create a user with a site role (`viewer`, `analyst`, `engineer`, `operator`). The password comes from `DF_NEW_PASSWORD` or a prompt. The user adds a second factor at their first sign-in | `dfctl user dave acme-hq viewer` (interactive prompt), or pass `-e DF_NEW_PASSWORD` to `run` |
 | `passwd USERNAME` | Set an account's password (from `DF_NEW_PASSWORD` or a prompt) and end all its sessions. Its second factor stays | `dfctl passwd alice` |
 | `quota SITE MAX_OBSERVATIONS` | Set a site's observation ceiling (a positive number) | `dfctl quota acme-hq 500000` |
+| `site keep SITE DAYS` | Drop a site's hits older than 1 to 3650 days, from now on; `all` keeps them until the site is full | `dfctl site keep acme-hq 90` |
+| `enroll-token CLIENT SITE --out FILE [--fleet N] [--days D] [--starts-with plan\|nothing\|FILE] [--group G]` | Make an enrolment token for agents. It goes to a new file only its owner can read, or, with `--out -`, to standard output | `dfctl enroll-token acme acme-hq --out - > agent.token` |
 | `retention SITE DAYS [--execute]` | Preview retention for a site; with `--execute`, run it. `DAYS` is 1 to 36500 | `dfctl retention acme-hq 90` |
 
 `revoke-access` removes a tenancy grant. The plain `revoke NAME` below is unrelated: it acts on a sensor's credential.

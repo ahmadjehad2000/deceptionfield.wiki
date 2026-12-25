@@ -113,6 +113,17 @@ service_account_file = "secrets/acme-gcp-reader.json"
 
 Where policy forbids key files and the manager runs on Google Cloud, use `identity = "metadata"` in place of `service_account_file`: the connector then uses the machine's own service account. That is the manager's identity, so give the account that one role; only an MSSP admin can set it. See [Without a key file](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/cloud-tripwires.md#gcp).
 
+## Bait secret and bait bucket
+
+On Google Cloud, from 0.2.5. An intruder who already has an account that works doesn't need your honey key: they read your secrets and buckets. Create a token of kind *Bait secret* (`project-id/secret-name`) or *Bait bucket*, then the bait itself with the command under **What to plant**. Any read raises `cloud-bait-read` (critical), and the evidence names the account that did it.
+
+- **Google logs reads only when you turn that on**: *IAM & Admin, Audit Logs*, **Data Read** for Secret Manager and Cloud Storage.
+- Up to 10 accounts may be named that read everything, such as a scanner. Their reads are kept without an alert.
+- Google may leave the caller out of a refused read, and never logs reads of a public bucket.
+- It was tested against a stand-in for Google's log, not yet on Google Cloud. Read the bait once yourself to be sure.
+
+See [the documentation](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/cloud-tripwires.md#a-bait-secret-and-a-bait-bucket).
+
 ## Entra user
 
 Create a cloud-only user with a plausible name, no licence, no roles and no group memberships. Give it a long random password, or a password you then plant as bait: pass it as the token's `secret` and the lure shows the pair.

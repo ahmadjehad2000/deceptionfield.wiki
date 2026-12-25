@@ -43,7 +43,8 @@ A sensor or an agent serves the plan's network items over HTTP on port 18721 by 
 - The agent answers `GET` and `HEAD` only (405 otherwise, with no event) and also serves TCP banners. Each listener allows at most 256 concurrent connections.
 - The Docker sensor's listeners support `http`, `https`, `tcp` and `ssh`. SSH is relayed to the optional Cowrie decoy in its own isolated network; see [Operations Runbook](Operations-Runbook).
 - Both also serve the 30 protocol decoys (SMB, Remote Desktop, LDAP, SQL Server, databases, the Kubernetes and Docker APIs, mail, printers, medical systems, fake AI model servers and more). An agent running as root or administrator can claim decoy hosts on Linux, macOS and Windows, and every agent can watch for name poisoners: see [Lateral Movement and Research](Lateral-Movement-and-Research).
-- A `tcp` or `http` listener on an agent can be a tarpit (`tarpit: true`), which holds scanners instead of answering.
+- **An agent serves the web decoy over HTTPS too** (`protocol: https`, from 0.2.5), with a certificate of its own that survives restarts, or yours: `tls/own/LISTENER.crt` and `.key` in the agent's state folder, read again when certbot renews them. See [A web decoy over HTTPS](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/protocol-decoys.md#a-web-decoy-over-https).
+- A `tcp`, `http` or `https` listener on an agent can be a tarpit (`tarpit: true`), which holds scanners instead of answering.
 
 What raises a finding:
 
@@ -117,7 +118,7 @@ What a hit never records: cookies, the `Authorization` header, query parameter v
 
 Per token, the first hit in a 60 second window becomes an observation and a finding. Later hits in that window are folded into it: they count in the token's hits and show as "+N folded" in the console and "+N more within 60 s" on the evidence page.
 
-A hit over the site's or client's observation quota is dropped, with a warning at most once a minute per site.
+On a full site a hit makes room for itself: see [Quotas](Organization-Clients-and-Sites#quotas).
 
 ### Link previews
 

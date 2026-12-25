@@ -2,7 +2,7 @@
 
 Deceptionfield is an open-source, self-hosted deception platform. You plant decoys that nobody has a reason to touch (documents on the network, files on endpoints, fake servers of the services intruders move through, credentials that lead to them, canary links, documents and DNS names, honey cloud credentials and directory accounts, lures for AI agents), and when one is touched you get one incident that says what happened, how bad it is and what to do. It runs on your own host with Docker Compose: a Django manager, a React console, a Go agent and PostgreSQL.
 
-This wiki describes **0.2.4** (tag `v0.2.4`, image `ghcr.io/ahmadjehad2000/deceptionfield:0.2.4`), the final release. It closes 21 gaps an MSSP reported from running the release candidate at a customer. No known defect is open; ten checks still need systems we do not have: see [Not yet verified on real systems](Troubleshooting#not-yet-verified-on-real-systems).
+This wiki describes **0.2.5** (tag `v0.2.5`, image `ghcr.io/ahmadjehad2000/deceptionfield:0.2.5`). It closes seven more gaps an MSSP reported from running 0.2.4 on real clients. No known defect is open; eleven checks still need systems we do not have: see [Not yet verified on real systems](Troubleshooting#not-yet-verified-on-real-systems).
 
 ## Who it is for
 
@@ -19,9 +19,22 @@ This wiki describes **0.2.4** (tag `v0.2.4`, image `ghcr.io/ahmadjehad2000/decep
 - **Open and self-hosted.** The source is open under AGPL-3.0, the data stays on your host, and output uses standard formats: OCSF events and MITRE ATT&CK technique ids.
 - **Made to integrate.** A REST API and an MCP server give your tools and AI clients access to incidents, coverage and response actions, under the same roles as the console.
 
+## New in 0.2.5
+
+| Feature | Where |
+|---|---|
+| **A full site never refuses a hit**: it forgets old ones, the least important first, and says so. Keep hits for a number of days, for each site | [Organization, Clients and Sites](Organization-Clients-and-Sites#quotas) |
+| **Check reach**: the client's agents try each other's decoys, so you know which machine could touch which | [Monitoring and Client Portal](Monitoring-and-Client-Portal#check-reach) |
+| *Last touched* for every decoy, kept through restarts and clean-ups; *Decoys up* in place of *Protected* | [Monitoring and Client Portal](Monitoring-and-Client-Portal#surface-states-and-the-coverage-map) |
+| A bait secret and a bait bucket on Google Cloud: the alert names the account that read it | [Cloud and Identity Tripwires](Cloud-and-Identity-Tripwires#bait-secret-and-bait-bucket) |
+| The web decoy over HTTPS in the agent, with its own certificate or yours | [Decoys and Canary Tokens](Decoys-and-Canary-Tokens#network-decoys) |
+| A password planted at one client recognised at another, for a decoy on the internet; names kept apart | [Lateral Movement and Research](Lateral-Movement-and-Research#breadcrumbs) |
+| `enroll-token`: a script enrols agents without a console account | [Command-Line Reference](Command-Line-Reference) |
+| Upgrading from 0.2.4 | [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#024-to-025) |
+
 ## New in 0.2.4
 
-What the 0.2.4 release candidates add over 0.2.3.
+What 0.2.4 added over 0.2.3.
 
 | Feature | Where |
 |---|---|

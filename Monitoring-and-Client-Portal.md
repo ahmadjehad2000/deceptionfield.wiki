@@ -39,13 +39,14 @@ A client is one place with tabs: **Overview** (its five most severe unresolved i
 
 ## The client monitoring page
 
-`/app/clients/SLUG/monitoring` shows one client's health in four tables. Every state is shown in words and rows that need attention are marked. The page has no controls: it changes nothing.
+`/app/clients/SLUG/monitoring` shows one client's health in tables. Every state is shown in words and rows that need attention are marked. **Check reach** is its only control.
 
 | Table | Columns |
 |---|---|
-| **Coverage** | The score as a bar and words, and the coverage map with each surface's state and detail |
+| **Coverage** | The score as a bar and words, and the coverage map with each surface's state, detail and when it was last touched |
+| **Can anyone reach them?** | The last [reach check](#check-reach), one row for each agent that tried |
 | **Sensors** | Name, site, state, last seen, mode (network or endpoint) and agent version |
-| **Decoys** | Name, kind (listener or file), sensor, state and the reason for a failed one |
+| **Decoys** | Name, kind (listener or file), sensor, state, when it was last touched and the reason for a failed one |
 | **Delivery** | Destination, type, scope (organization, client or site), state, pending, delayed, rejected in 24 hours, oldest pending and last test |
 
 ## Sensor states
@@ -80,6 +81,8 @@ Every decoy of a sensor that is not `healthy` is `unknown`. An old report is not
 
 The coverage map has one row per surface: `network`, `endpoint` and `tokens`, then `identity`, `cloud` and `ai` when the client's profile names them or the client has such a tripwire.
 
+The console words the states **Decoys up**, **Decoys down** and **No decoys**; the API says `protected`, `degraded` and `unprotected`. They say that a decoy works, not that anybody can reach it.
+
 | Surface | `protected` | `degraded` | `unprotected` |
 |---|---|---|---|
 | `network` | At least one healthy network sensor has a listener that is `ok` | The client has sensors for the surface, but none is healthy with a working decoy | No sensor for the surface |
@@ -95,6 +98,21 @@ A fourth state, `planned`, marks a surface of the profile that nothing can cover
 - A sensor counts for `endpoint` when it is an agent in endpoint mode or its report lists decoy files.
 - Retired sensors are left out.
 - The detail column says how many sensors have a working decoy, for example `1 of 3 sensors healthy with a working decoy`.
+
+### Last touched
+
+The manager keeps when each decoy and bait file was last touched, apart from the hits, so neither an agent's restart nor a clean-up turns it into *Never*. Expected sources, exceptions and reach checks don't count.
+
+### Check reach
+
+A decoy behind a firewall rule that nobody opened is as silent as a quiet network. **Check reach** (client or MSSP admin, at most once in ten minutes) has the client's agents open a connection to each other's decoys, send nothing and close it. The page then says, for example, *media-1 reaches 3 of 31 decoys*, which it does not reach, and why.
+
+- It raises no alert and is not counted. Whoever sends even one byte meanwhile, from the same machine, raises what they always would. Your own firewall or IDS will see the connections.
+- **Settings, Check reach every (days)** does it by schedule (off by default); an agent that lost its way to a decoy is then a health notice.
+- An agent never tries a public, loopback, link-local or cloud metadata address, or itself, whoever asks. `"reach": false` in its `agent.json` refuses all of it.
+- Not checked: machines without an agent, agents older than 0.2.5, UDP decoys and decoy hosts.
+
+See [Monitoring](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/monitoring.md#check-reach).
 
 ### Coverage score
 
@@ -121,11 +139,11 @@ To act on a failing destination, open its delivery log; see [Notifications and I
 
 ## Health history and health notices
 
-Once a minute the worker compares every subject's state with the last one it recorded and writes a row for each change: a sensor (`healthy`, `stale`, `silent`), each decoy listener of a reporting sensor (`ok`, `failed`), its packet capture while on (`ok`, `failed`), and each destination that carries the client's records or notices (`ok`, `backlog`, `failing`, `idle`). Rows are kept 90 days (**Settings, Health and backups, Health history kept**).
+Once a minute the worker compares every subject's state with the last one it recorded and writes a row for each change: a sensor (`healthy`, `stale`, `silent`), each decoy listener of a reporting sensor (`ok`, `failed`), its packet capture while on (`ok`, `failed`), each destination that carries the client's records or notices (`ok`, `backlog`, `failing`, `idle`), how full each site is (`ok`, `filling`, `full`) and whether an agent still reaches the decoys it did (`ok`, `lost`). Rows are kept 90 days (**Settings, Health and backups, Health history kept**).
 
 An agent's **Status** tab shows a strip per subject over the last 7 days and the list of changes. Over the API: `GET /api/v1/clients/{slug}/health-history`.
 
-**Health notices.** A change to a bad state (`stale`, `silent`, `failed`, `failing`, `backlog`) that is still the latest after **Hold before a health notice** (5 minutes by default) sends one notice; the return to a good state sends a second. A restart or a short blip sends nothing. Notices go to chat, email and webhook destinations: by default the organization's only (**Health notices go to**: `org`), or the client's own as well (`all`), or nowhere (`off`). A health notice has the shape of an incident notice with the reference `HEALTH`. It is sent once, outside the delivery queue. PagerDuty, Opsgenie, syslog, Splunk and the PSAs get no health notices.
+**Health notices.** A change to a bad state (`stale`, `silent`, `failed`, `failing`, `backlog`, `filling`, `full`, `lost`) that is still the latest after **Hold before a health notice** (5 minutes by default) sends one notice; the return to a good state sends a second. A restart or a short blip sends nothing. Notices go to chat, email and webhook destinations: by default the organization's only (**Health notices go to**: `org`), or the client's own as well (`all`), or nowhere (`off`). A health notice has the shape of an incident notice with the reference `HEALTH`. It is sent once, outside the delivery queue. PagerDuty, Opsgenie, syslog, Splunk and the PSAs get no health notices.
 
 ## The client portal
 

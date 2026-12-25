@@ -37,6 +37,8 @@ Credential files planted on endpoints by the agent: a FileZilla site, a MySQL op
 
 **Edits in each user's profile.** The agent can also add a host entry to `~/.ssh/config`, command lines to bash, zsh and PowerShell history, and PuTTY and WinSCP saved sessions in signed-in users' registry hives. It records each change before making it and takes exactly that out on withdrawal, so a file returns byte for byte to what the user had. Nothing in a file marks the entry as bait.
 
+**Used at another client.** A decoy knows its own client's planted passwords. For a decoy on the internet, an MSSP admin can turn on **Recognise passwords planted at any client** on that client's Settings tab (off by default). A stolen password used there opens two critical incidents: one there, *planted at another client*, and one at the client it was stolen from, which names the host. Neither client sees the other's name; your own people see both, linked.
+
 See [Breadcrumbs](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/breadcrumbs.md).
 
 ## Decoy hosts

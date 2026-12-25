@@ -167,7 +167,11 @@ Two retention quotas limit how many observations are kept:
 | Per client, across all its sites | 1,000,000 observations | `deceptionfield client quota SLUG N` (N is at least 1; audited as `client.quota` with the old and new values) |
 | Per site | 250,000 observations | `deceptionfield quota SITE MAX_OBSERVATIONS` (at least 1; audited as `site.quota`) |
 
-Ingest is refused with "Client retention quota reached" when a batch would exceed the client quota. Agents then drop events slowly and report them as loss; canary hits over quota are dropped with a warning at most once a minute per site.
+**A full site never refuses a new hit.** It forgets old ones, the least important first: hits that raised nothing, then low, medium, high and, last of all, critical ones; an incident's repeats go before the hit that opened it. A health notice goes out at 80 percent and when it starts to forget, and the audit log says once a day what was forgotten (`retention.forget`). What was sent to a SIEM or an archive stays there. Before 0.2.5 a full site turned new hits away.
+
+**Keep hits for a number of days**: **How long hits are kept** on the client's Settings tab, or `deceptionfield site keep SITE DAYS` (`all` turns it off). MSSP admins only, off by default. Age alone decides, also for incidents that are still open.
+
+See [How much is kept](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/architecture.md#how-much-is-kept).
 
 Preview or run retention for a site with `deceptionfield retention SITE DAYS [--execute]`, where `DAYS` is 1 to 36500. Each `--execute` run is audited as `retention.purge`.
 

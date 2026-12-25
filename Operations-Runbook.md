@@ -230,7 +230,7 @@ Tokens and agents must reach the manager at a public address. The default instal
 **Caddy, on a new install.** Point an A or AAAA record at the host, open ports 80 and 443 to it, then:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ahmadjehad2000/deceptionfield/v0.2.4/install.sh | DF_PUBLIC_HOST=df.example.com sh
+curl -fsSL https://raw.githubusercontent.com/ahmadjehad2000/deceptionfield/v0.2.5/install.sh | DF_PUBLIC_HOST=df.example.com sh
 ```
 
 **Caddy, on an existing install.** Take `compose.yaml` and the `caddy/` folder from the release's `deploy/` into `$DF_HOME`, add `DF_ENTRY=caddy`, `DF_PUBLIC_HOST=df.example.com` and `public` in `COMPOSE_PROFILES` to `.env`, set the public address in **Settings, Reachability**, then `docker compose --project-directory "$DF_HOME" up -d`.

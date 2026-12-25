@@ -35,7 +35,7 @@ An agent joins with an enrolment token. The token starts with `dfe_`; the manage
 - Revoke an unused or active token there when a rollout is done, or as soon as a script may have leaked. Machines already enrolled keep their own credentials; revoking only stops new enrolments.
 - Issue and redemption are audited as `enrollment.issue` and `enrollment.redeem`, with the token's id and use count, never the token.
 
-Client admins and organization administrators issue tokens: in the onboarding wizard's Install step, or with `POST /api/v1/clients/{slug}/enrollment-tokens`.
+Client admins and organization administrators issue tokens: in the onboarding wizard's Install step, or with `POST /api/v1/clients/{slug}/enrollment-tokens`. A script on the manager's host needs no account: `enroll-token CLIENT SITE --out FILE` (see [Command-Line Reference](Command-Line-Reference)). The token list says who made each one.
 
 ## Install one machine from the console
 
