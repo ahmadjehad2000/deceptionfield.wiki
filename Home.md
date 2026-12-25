@@ -118,6 +118,5 @@ For the person who runs the host.
 - The repository: <https://github.com/ahmadjehad2000/deceptionfield>
 - The README: <https://github.com/ahmadjehad2000/deceptionfield/blob/main/README.md>
 - Releases and what each one changes: <https://github.com/ahmadjehad2000/deceptionfield/releases>, [CHANGELOG.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md)
-- How each integration was verified: [verification.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/verification.md)
 - The threat model, high availability and scale: [threat-model.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/threat-model.md), [high-availability.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/high-availability.md), [scale.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/scale.md)
 - AGPL-3.0 for MSSPs: [agpl-for-mssps.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/agpl-for-mssps.md); getting help: [SUPPORT.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/SUPPORT.md)

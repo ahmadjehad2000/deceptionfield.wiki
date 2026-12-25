@@ -224,7 +224,7 @@ Reasons shown by the product are fixed sentences. Search this page for the exact
 
 No known defect is open. Every gap an MSSP reported was shown on the old version and closed on the new one.
 
-Eleven checks need systems a container cannot stand in for: the bait secret and bucket on a real Google Cloud project, Let's Encrypt and a Cloudflare tunnel on a public server, agent updates through the Windows service and launchd, decoy hosts on a live LAN, macOS file-open detection, registry breadcrumbs for real users, Microsoft Sentinel in Azure, MISP and firewalls pulling the feeds, a hardware security key, and managers on hosts of their own. The runbooks are in the repository's [verification.md](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/verification.md#on-your-own-systems-what-is-not-verified-yet). If something on that list matters to you, try it before you rely on it.
+Eleven checks need systems a container cannot stand in for: the bait secret and bucket on a real Google Cloud project, Let's Encrypt and a Cloudflare tunnel on a public server, agent updates through the Windows service and launchd, decoy hosts on a live LAN, macOS file-open detection, registry breadcrumbs for real users, Microsoft Sentinel in Azure, MISP and firewalls pulling the feeds, a hardware security key, and managers on hosts of their own. If something on that list matters to you, try it before you rely on it.
 
 ## Still stuck
 
