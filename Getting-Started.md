@@ -14,10 +14,10 @@ You need:
 ## 1. Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ahmadjehad2000/deceptionfield/v0.2.5/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ahmadjehad2000/deceptionfield/v0.2.5-hotfix/install.sh | sh
 ```
 
-The URL names the release tag, so the script, the Compose files it downloads and the image it pulls (`ghcr.io/ahmadjehad2000/deceptionfield:0.2.5`, linux/amd64 and linux/arm64) are all the same version. Nothing is built on your host. The image carries the agent for Windows, Linux and macOS, so the manager hands out agents by itself. 0.2.4 is the final release (tag `v0.2.4`); the [releases page](https://github.com/ahmadjehad2000/deceptionfield/releases) names the latest release. No known defect is open; see [Not yet verified on real systems](Troubleshooting#not-yet-verified-on-real-systems) for what is still being checked on real systems.
+The URL names the release tag, so the script, the Compose files it downloads and the image it pulls (`ghcr.io/ahmadjehad2000/deceptionfield:0.2.5-hotfix`, linux/amd64 and linux/arm64) are all the same version. Nothing is built on your host. The image carries the agent for Windows, Linux and macOS, so the manager hands out agents by itself. 0.2.4 is the final release (tag `v0.2.4`); the [releases page](https://github.com/ahmadjehad2000/deceptionfield/releases) names the latest release. No known defect is open; see [Not yet verified on real systems](Troubleshooting#not-yet-verified-on-real-systems) for what is still being checked on real systems.
 
 **The signature check.** The image is signed by the repository's release workflow. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the installer checks the signature of the exact digest it pulled and installs nothing if the check fails. Without cosign it goes on and prints a line starting `NOT VERIFIED`. To refuse an unverified install, pipe to `DF_VERIFY=1 sh` instead of `sh`.
 

@@ -131,11 +131,30 @@ See [AI Summaries](AI-Summaries).
 
 ## On endpoints
 
+The network decoys run in a process of their own that has no user, no capability and no file of the host; the agent opens their ports and passes on what they saw. On a Linux host whose service is from before 0.2.5-hotfix, run `sudo deceptionfield-agent service install` once: until then the decoys run with the agent's rights ([docs](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/agent.md#the-decoys-own-process)).
+
 - The agent's state directory is mode 0700 (Linux, macOS) or has a protected ACL for `SYSTEM` and `BUILTIN\Administrators` only (Windows). On Windows it refuses a directory with a foreign owner or a reparse point.
 - The agent never overwrites a file it did not place, and writes decoy files through a no-follow handle.
 - The agent never logs the token, the credential or request bytes.
 - Install commands check the binary against a pinned SHA-256 before installing it.
 - The cached plan (`desired.json`) tells anyone who can read it which ports and paths are decoys, which is why the directory is protected.
+
+## A manager in the wrong hands
+
+From 0.2.5-hotfix, an agent limits its manager, whoever runs it:
+
+- **It installs only a later release, signed with a key that no manager and no workflow has.** An agent of 0.2.5 or earlier compared a checksum that came from the manager.
+- **It writes no file that can run a program**, never over somebody's file, and only in the two folders set on the machine. In users' SSH settings, shell histories and saved sessions it writes only the lines breadcrumbs consist of.
+- **A new version goes to a few agents first**, one of each system. The others follow a day later, unless one of the first puts it back (**Settings, Agents**).
+
+What remains: whoever has the manager can change or remove decoys, open more ports for decoys, capture packets around decoy hits and read what decoys caught. [If the manager is taken over](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/compromise.md) is the plan for that day.
+
+## One account, one backup
+
+- **A second admin approves** (**Settings, Approvals**, off by default): showing captured passwords, changing where updates come from, updating every agent at once, single sign-on, and getting into another admin's account ([docs](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/approvals.md)).
+- **Encrypted backups**: give the manager a certificate, and only its private key, which stays with you, opens a backup ([docs](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/backups.md#encrypt-them)).
+- **The console only from your own addresses**, and a process without a console for what comes from the internet ([docs](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/reachability.md#only-your-own-addresses)).
+- **The audit log leaves the host** as log lines, for a SIEM the manager cannot change ([docs](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/notifications.md#the-audit-log-in-your-siem)).
 
 ## Sign-in
 

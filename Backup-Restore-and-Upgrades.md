@@ -13,7 +13,7 @@ Since 0.2.4 the `backup` service writes one archive a day to `$DF_HOME/backups`:
 
 1. Stop everything but the database: `docker compose stop manager worker sensor ingress enrich-worker fetch-worker intel-worker ai-worker cloud-worker caddy tunnel` (the services you do not run are skipped).
 2. Wait two minutes: the restore refuses while a service has reported in that time or holds a connection.
-3. `docker compose run --rm backup restore df-20300101T020000Z.tar.gz`. The database is replaced by the backup's (`pg_restore --clean`), and its password becomes the one in the backup's `manager/pg.pass`. The backup's `manager/` and `sensor/` are unpacked next to it in `backups/restore-.../`.
+3. `docker compose run --rm backup restore df-20300101T020000Z.tar.gz` (an encrypted one ends in `.enc` and needs its key: `docker compose run --rm -v "$PWD/backup.key:/key:ro" backup restore FILE /key`). The database is replaced by the backup's (`pg_restore --clean`), and its password becomes the one in the backup's `manager/pg.pass`. The backup's `manager/` and `sensor/` are unpacked next to it in `backups/restore-.../`.
 4. On the same host nothing else is needed. On a new host, install first, then copy that `manager/` over `$DF_HOME/manager` and that `sensor/` over `$DF_HOME/sensor` as root (both belong to uid 10001) before starting anything: the services read the database password from `manager/`, and the bundled sensor's key must be the one the restored database knows. Agents on other hosts keep their own keys and need nothing.
 5. `docker compose up -d`, then run `migrate` if the backup is from an older version.
 
@@ -110,7 +110,7 @@ Read the release's entry in the [changelog](https://github.com/ahmadjehad2000/de
 ### With the published image
 
 1. Take a backup (above).
-2. Set `DF_VERSION` in `$DF_HOME/.env` to the new release's image tag, for example `DF_VERSION=0.2.5`.
+2. Set `DF_VERSION` in `$DF_HOME/.env` to the new release's image tag, for example `DF_VERSION=0.2.5-hotfix`.
 3. Pull the image, run `migrate`, and recreate the services:
 
    ```sh
@@ -130,7 +130,7 @@ Read the release's entry in the [changelog](https://github.com/ahmadjehad2000/de
 
    ```sh
    git fetch --tags
-   git checkout v0.2.5
+   git checkout v0.2.5-hotfix
    docker build -t deceptionfield:dev .
    ```
 
@@ -156,6 +156,17 @@ A rebuilt release of the same version is not offered to agents: replace those by
 The Docker sensor is updated with its image, not this way.
 
 ## Notes for each upgrade
+
+### 0.2.5 to 0.2.5-hotfix
+
+0.2.5 does not announce this release: it cannot read the name. The [CHANGELOG](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md#upgrading-from-025) has the whole list.
+
+1. **Back up**: `docker compose run --rm backup now`.
+2. Run the new `install.sh` again for the deploy files, set `DF_VERSION=0.2.5-hotfix` in `.env`, then `docker compose pull`, `docker compose run --rm manager --config /config/manager.toml migrate` (0063 and 0064) and `docker compose up -d`.
+3. **With a Cloudflare tunnel**, change its service to `http://public:18720`: the old address publishes the console too.
+4. **Agents** update themselves, a few first and the rest a day later.
+5. **On every Linux host, once**: `sudo deceptionfield-agent service install`, so that its decoys can run without rights.
+6. Consider a second admin, encrypted backups and the audit log in your SIEM. They wait for you.
 
 ### 0.2.4 to 0.2.5
 

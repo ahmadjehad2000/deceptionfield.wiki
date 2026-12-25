@@ -2,7 +2,7 @@
 
 Deceptionfield is an open-source, self-hosted deception platform. You plant decoys that nobody has a reason to touch (documents on the network, files on endpoints, fake servers of the services intruders move through, credentials that lead to them, canary links, documents and DNS names, honey cloud credentials and directory accounts, lures for AI agents), and when one is touched you get one incident that says what happened, how bad it is and what to do. It runs on your own host with Docker Compose: a Django manager, a React console, a Go agent and PostgreSQL.
 
-This wiki describes **0.2.5** (tag `v0.2.5`, image `ghcr.io/ahmadjehad2000/deceptionfield:0.2.5`). It closes seven more gaps an MSSP reported from running 0.2.4 on real clients. No known defect is open; eleven checks still need systems we do not have: see [Not yet verified on real systems](Troubleshooting#not-yet-verified-on-real-systems).
+This wiki describes **0.2.5-hotfix** (tag `v0.2.5-hotfix`, image `ghcr.io/ahmadjehad2000/deceptionfield:0.2.5-hotfix`). It limits what a manager, an admin account or a backup in the wrong hands can do, and mends four things in 0.2.5. No known defect is open; eleven checks still need systems we do not have: see [Not yet verified on real systems](Troubleshooting#not-yet-verified-on-real-systems).
 
 ## Who it is for
 
@@ -18,6 +18,18 @@ This wiki describes **0.2.5** (tag `v0.2.5`, image `ghcr.io/ahmadjehad2000/decep
 - **Built for service providers.** Tenancy, roles, per-client routing, PSA ticketing, monthly reports, a client portal and usage metering are in the core, not add-ons.
 - **Open and self-hosted.** The source is open under AGPL-3.0, the data stays on your host, and output uses standard formats: OCSF events and MITRE ATT&CK technique ids.
 - **Made to integrate.** A REST API and an MCP server give your tools and AI clients access to incidents, coverage and response actions, under the same roles as the console.
+
+## New in 0.2.5-hotfix
+
+| Feature | Where |
+|---|---|
+| Agents take an update only when it is signed with a key kept offline, and only a later release; a few machines first, the rest a day later | [Security Model](Security-Model#a-manager-in-the-wrong-hands) |
+| Limits in the agent on what a manager can write on a machine | [Security Model](Security-Model#a-manager-in-the-wrong-hands) |
+| The network decoys run in a process without rights on the host | [Security Model](Security-Model#on-endpoints) |
+| A second admin approves dangerous actions; encrypted backups; the console only from your own addresses, apart from the public paths; the audit log in your SIEM | [Security Model](Security-Model#one-account-one-backup) |
+| What to do when a manager is taken over | [the plan](https://github.com/ahmadjehad2000/deceptionfield/blob/main/docs/compromise.md) |
+| A repeat of a bait file belongs to its reader, and a second reader is named; the map says when nothing was looked up; country data by hand; an address for canary links per client | [CHANGELOG](https://github.com/ahmadjehad2000/deceptionfield/blob/main/CHANGELOG.md#025-hotfix) |
+| Upgrading from 0.2.5 | [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#025-to-025-hotfix) |
 
 ## New in 0.2.5
 

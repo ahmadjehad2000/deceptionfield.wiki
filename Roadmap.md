@@ -1,6 +1,6 @@
 # Roadmap
 
-This page lists what is next for Deceptionfield. Everything described in the rest of this wiki is available today, in 0.2.5; the items here are plans.
+This page lists what is next for Deceptionfield. Everything described in the rest of this wiki is available today, in 0.2.5-hotfix; the items here are plans.
 
 ## What's next
 

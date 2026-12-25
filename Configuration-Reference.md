@@ -55,7 +55,7 @@ Values set only in the console have no TOML key: the health notice settings, the
 |---|---|---|
 | `DF_HOME` | `$HOME/deceptionfield` | The install directory. Required by the Compose file |
 | `DF_IMAGE` | `ghcr.io/ahmadjehad2000/deceptionfield` | Image repository. An install from a checkout sets `deceptionfield` |
-| `DF_VERSION` | the installed release, for example `0.2.5` | Image tag. An install from a checkout sets `dev`. Change it to upgrade; see [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#update-an-install) |
+| `DF_VERSION` | the installed release, for example `0.2.5-hotfix` | Image tag. An install from a checkout sets `dev`. Change it to upgrade; see [Backup, Restore and Upgrades](Backup-Restore-and-Upgrades#update-an-install) |
 | `DF_MANAGER_PORT` | `19720` | Host port for the manager, published on `127.0.0.1` |
 | `DF_SENSOR_PORT` | `19721` | Host port for the sensor, published on `127.0.0.1` |
 | `COMPOSE_PROJECT_NAME` | `deceptionfield` | Compose project name, used for the containers and the database volume |
@@ -112,7 +112,7 @@ password_file = "pg.pass"
 | `[postgres]` | `name`, `host`, `port`, `user`, `password_file` |
 | `trusted_proxies` | Optional. Addresses of your own proxies in front of the manager: a token hit through one is credited to the right-most `X-Forwarded-For` address, the one the proxy appended; anything to its left stays in the evidence only. On a Compose install the bundled Caddy and tunnel are trusted already (`DF_TRUSTED_PROXIES` in `compose.yaml`); the addresses listed here are added to those, and **Settings, Reachability** shows the whole list in effect |
 | `public_url` | Optional, such as `"https://df.example.com"`. The manager address written into deployment kits and agent install commands, the base of canary URLs when `DF_CANARY_BASE_URL` is unset, and what makes the incident link in a notice absolute. Its host name must be listed in `hosts`. Without it, a kit uses the address of the request that made it |
-| `sensor_image` | Optional. The container image named in a deployment kit's command; the default is `ghcr.io/ahmadjehad2000/deceptionfield:0.2.5`. It must be an image reference. Set it to an image the sensor hosts can pull when you deploy remote Docker sensors |
+| `sensor_image` | Optional. The container image named in a deployment kit's command; the default is `ghcr.io/ahmadjehad2000/deceptionfield:0.2.5-hotfix`. It must be an image reference. Set it to an image the sensor hosts can pull when you deploy remote Docker sensors |
 | `agent_download_base` | Optional. Makes agent install commands download the binaries from another base URL, for example a mirror. The checksums still come from the manager's `SHA256SUMS`, so the mirror must serve the same bytes |
 | `report_font` | Optional. The path of a TrueType font file (`.ttf`), relative to the configuration file's directory, used for monthly reports; or upload the font in **Settings, Reports**. Without it reports use the built-in Helvetica, which draws Latin-1 text only. A path that cannot be loaded fails every report with `Render failed` |
 | `ai_daily_calls` | AI calls each client may make per UTC day. Default 200 |
